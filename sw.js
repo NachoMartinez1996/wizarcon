@@ -1,4 +1,4 @@
-const CACHE_NAME = "wizarcon-v4.4.0";
+const CACHE_NAME = "wizarcon-v4.4.1.";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
 const ASSETS = [
   "./",
@@ -9,9 +9,9 @@ const ASSETS = [
   "./Favicon/favicon.ico",
   "./Favicon/favicon-16x16.png",
   "./Favicon/favicon-32x32.png",
-  "./Favicon/favicon-96x96.png",
-  "./Favicon/apple-icon.png",
-  "./Favicon/android-icon-192x192.png",
+  "./Favicon/apple-touch-icon.png",
+  "./Favicon/android-chrome-192x192.png",
+  "./Favicon/android-chrome-512x512.png",
 ];
 
 function shouldCache(request) {
