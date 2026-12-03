@@ -1497,7 +1497,7 @@ window.deshacerMovimiento = async (index) => {
         return;
     }
 
-    if (!confirm("¿Estás seguro de deshacer este movimiento?")) {
+    if (!await window.PWADialogs.confirm("¿Estás seguro de deshacer este movimiento?")) {
         return;
     }
 
@@ -1564,7 +1564,7 @@ window.finalizarCopa = async () => {
         return;
     }
 
-    const anioIngresado = prompt("Año de la copa (por ejemplo 2026 o 2026-2027):", String(new Date().getFullYear()));
+    const anioIngresado = await window.PWADialogs.prompt("Año de la copa (por ejemplo 2026 o 2026-2027):", String(new Date().getFullYear()));
     if (anioIngresado === null) {
         return;
     }
@@ -1576,17 +1576,17 @@ window.finalizarCopa = async () => {
     }
 
     if (!/^\d{4}(?:-\d{4})?$/.test(anio)
-        && !confirm("El año no tiene el formato habitual. ¿Guardar igual?")) {
+        && !await window.PWADialogs.confirm("El año no tiene el formato habitual. ¿Guardar igual?")) {
         return;
     }
 
     if (db.copas.some((copa) => copa.anio.toLowerCase() === anio.toLowerCase())
-        && !confirm("Ya existe una copa con ese año. ¿Agregar otra igual?")) {
+        && !await window.PWADialogs.confirm("Ya existe una copa con ese año. ¿Agregar otra igual?")) {
         return;
     }
 
     const numeroCopa = getNextCupNumber();
-    if (!confirm(`¿Finalizar Copa ${numeroCopa} (${anio}) con ${leaderInfo.winner} como ganador?`)) {
+    if (!await window.PWADialogs.confirm(`¿Finalizar Copa ${numeroCopa} (${anio}) con ${leaderInfo.winner} como ganador?`)) {
         return;
     }
 
@@ -1621,7 +1621,7 @@ window.finalizarCopa = async () => {
 };
 
 window.resetearTodo = async () => {
-    if (!confirm("¿Reiniciar la copa actual? Esto borrará puntos, actividades y movimientos sin tocar el historial de copas.")) {
+    if (!await window.PWADialogs.confirm("¿Reiniciar la copa actual? Esto borrará puntos, actividades y movimientos sin tocar el historial de copas.")) {
         return;
     }
 
