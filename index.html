@@ -20,9 +20,14 @@
     <p id="status-banner" class="status-banner is-hidden" role="status" aria-live="polite"></p>
 
     <h1>🏆 Copa de las Casas</h1>
+    <section class="card" aria-label="Acceso del staff">
+        <p id="staff-status" role="status">Modo consulta. Iniciá sesión para gestionar la Copa.</p>
+        <button type="button" id="staff-login">Iniciar sesión con Google</button>
+        <button type="button" id="staff-logout" hidden>Cerrar sesión</button>
+    </section>
 
     <main id="vista-copa" class="app-view">
-    <div class="card">
+    <div class="card" id="staff-points">
         <h3>⚡ Cargar Puntos</h3>
         <p style="font-size: 0.8rem; color: #aaa; text-align: center; margin-top: -10px;">(Para restar, escribí un
             número negativo como -10)</p>
@@ -57,7 +62,7 @@
         </div>
     </div>
 
-    <div class="card" style="border-style: dashed; border-color: #555;">
+    <div class="card" id="staff-settings" style="border-style: dashed; border-color: #555;">
         <h3>⚙️ Ajustes del Evento</h3>
         <h4>1. Puntos Iniciales</h4>
         <div class="house-grid" style="grid-template-columns: repeat(4, 1fr); font-size: 0.7rem;">

@@ -1,0 +1,48 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "staff": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "wizarcon_copa": {
+      ".read": true,
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === true && newData.exists()",
+      ".validate": "newData.hasChildren(['bases', 'puntosEvento', 'actividades'])",
+      "bases": {
+        ".validate": "newData.hasChildren(['Gryffindor','Hufflepuff','Ravenclaw','Slytherin'])",
+        "$casa": {
+          ".validate": "($casa === 'Gryffindor' || $casa === 'Hufflepuff' || $casa === 'Ravenclaw' || $casa === 'Slytherin') && newData.isNumber()"
+        }
+      },
+      "puntosEvento": {
+        ".validate": "newData.hasChildren(['Gryffindor','Hufflepuff','Ravenclaw','Slytherin'])",
+        "$casa": {
+          ".validate": "($casa === 'Gryffindor' || $casa === 'Hufflepuff' || $casa === 'Ravenclaw' || $casa === 'Slytherin') && newData.isNumber()"
+        }
+      },
+      "actividades": {
+        "$indice": {
+          ".validate": "newData.isString() && newData.val().length > 0"
+        }
+      },
+      "historial": {
+        "$indice": {
+          ".validate": "newData.hasChildren(['casa','puntos','actividad'])",
+          "casa": {
+            ".validate": "newData.val() === 'Gryffindor' || newData.val() === 'Hufflepuff' || newData.val() === 'Ravenclaw' || newData.val() === 'Slytherin'"
+          },
+          "puntos": {
+            ".validate": "newData.isNumber()"
+          },
+          "actividad": {
+            ".validate": "newData.isString()"
+          }
+        }
+      }
+    }
+  }
+}
