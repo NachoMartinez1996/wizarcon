@@ -1,11 +1,12 @@
-const CACHE_NAME = "wizarcon-v4.4.2";
+const CACHE_NAME = "wizarcon-v4.4.3";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./script.js",
-  "./pwa-update.js?v=1",
+  "./pwa-update.js?v=2",
+  "./pwa-dialogs.js?v=1",
   "./manifest.json",
   "./Favicon/favicon.ico",
   "./Favicon/favicon-16x16.png",
