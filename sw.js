@@ -22,7 +22,7 @@ function shouldCache(request) {
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)),
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(async () => { const existing = await caches.keys(); if (existing.includes('wizarcon-v4.4.1.')) await self.skipWaiting(); }),
   );
 });
 
