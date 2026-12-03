@@ -1,4 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { getDatabase, onValue, ref, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
 const HOUSE_ORDER = ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"];
@@ -66,7 +67,8 @@ const DEFAULT_CUP_HISTORY = [
 const ALL_ACTIVITIES_FILTER = "__all__";
 const CUP_HISTORY_HASH = "#copas";
 const CEREMONY_HASH = "#ceremonia";
-const PENDING_STATE_KEY = "wizarcon_copa_pending_state";
+// Preserve the legacy anonymous queue without automatically uploading it.
+let pendingStateKey = null;
 const LAST_SYNCED_STATE_KEY = "wizarcon_copa_last_synced_state";
 
 const loadingOverlayEl = document.getElementById("loading-overlay");
@@ -1146,6 +1148,31 @@ function formatHistoryDate(registro) {
 
 let db = createDefaultState();
 let copaRef = null;
+let authUser = null;
+let staffAuthorized = false;
+let cloudReady = false;
+let staffUnsubscribe = null;
+let latestCloudState = null;
+let pendingRevision = 0;
+const staffStatus = document.getElementById("staff-status");
+const staffLogin = document.getElementById("staff-login");
+const staffLogout = document.getElementById("staff-logout");
+
+function canEditCup() { return Boolean(authUser && staffAuthorized && cloudReady); }
+function requireStaff() {
+    if (canEditCup()) return true;
+    showStatus("Solo el staff autorizado puede modificar la Copa.", "warning");
+    return false;
+}
+function updateStaffUI() {
+    staffStatus.textContent = !authUser ? "Modo consulta. Iniciá sesión para gestionar la Copa." : staffAuthorized ? (cloudReady ? `Staff autorizado: ${authUser.email || authUser.uid}` : "Verificando datos de la Copa…") : `Cuenta sin permiso de edición: ${authUser.email || authUser.uid}. UID: ${authUser.uid}`;
+    staffLogin.hidden = Boolean(authUser);
+    staffLogout.hidden = !authUser;
+    document.querySelectorAll("#staff-points input, #staff-points select, #staff-points button, #staff-settings input, #staff-settings button, .btn-undo").forEach(el => {
+        const onlyActivity = el.classList.contains("btn-del") && db.actividades.length === 1;
+        el.disabled = !canEditCup() || onlyActivity;
+    });
+}
 let hasPendingLocalChanges = false;
 let isSyncingPendingChanges = false;
 let isFirebaseConnected = navigator.onLine;
@@ -1200,13 +1227,7 @@ function removeLocalState(storageKey) {
 }
 
 function restoreLocalState() {
-    const pendingState = readLocalState(PENDING_STATE_KEY);
-    if (pendingState) {
-        db = pendingState;
-        hasPendingLocalChanges = true;
-        return true;
-    }
-
+    // Anonymous pending state remains in its original key for manual review.
     const lastSyncedState = readLocalState(LAST_SYNCED_STATE_KEY);
     if (lastSyncedState) {
         db = lastSyncedState;
@@ -1217,12 +1238,14 @@ function restoreLocalState() {
 }
 
 function savePendingLocalChanges() {
+    if (!pendingStateKey || !canEditCup()) return false;
     hasPendingLocalChanges = true;
-    return writeLocalState(PENDING_STATE_KEY, db);
+    pendingRevision++;
+    return writeLocalState(pendingStateKey, db);
 }
 
 function clearPendingLocalChanges() {
-    removeLocalState(PENDING_STATE_KEY);
+    if (pendingStateKey) removeLocalState(pendingStateKey);
     hasPendingLocalChanges = false;
 }
 
@@ -1231,7 +1254,7 @@ function saveLastSyncedState() {
 }
 
 function canSyncWithFirebase() {
-    return Boolean(copaRef && isFirebaseConnected);
+    return Boolean(copaRef && isFirebaseConnected && canEditCup());
 }
 
 function updateSyncStatus() {
@@ -1251,7 +1274,7 @@ function updateSyncStatus() {
     }
 
     if (!navigator.onLine || (hasFirebaseConnectionState && !isFirebaseConnected)) {
-        showStatus("Sin conexion: podes cargar puntos y se guardaran en este dispositivo.", "warning");
+        showStatus(canEditCup() ? "Sin conexión: los cambios se guardarán en este dispositivo." : "Sin conexión: modo consulta hasta verificar el acceso del staff.", "warning");
         return;
     }
 
@@ -1264,29 +1287,36 @@ async function syncPendingLocalChanges() {
         return;
     }
 
-    const pendingState = readLocalState(PENDING_STATE_KEY);
+    const pendingState = readLocalState(pendingStateKey);
     if (pendingState) {
         db = pendingState;
         renderizarUI();
     }
 
     isSyncingPendingChanges = true;
+    const revision = pendingRevision;
+    const owner = authUser.uid;
+    const snapshot = JSON.parse(JSON.stringify(db));
     updateSyncStatus();
 
     try {
-        await set(copaRef, db);
-        clearPendingLocalChanges();
-        saveLastSyncedState();
+        await set(copaRef, snapshot);
+        if (authUser?.uid === owner && pendingRevision === revision && staffAuthorized) {
+            clearPendingLocalChanges();
+            saveLastSyncedState();
+        }
     } catch (error) {
         console.error("No se pudieron sincronizar los cambios pendientes.", error);
         showStatus("No se pudo sincronizar todavia. Los cambios siguen guardados en este dispositivo.", "error");
     } finally {
         isSyncingPendingChanges = false;
         updateSyncStatus();
+        if (pendingRevision !== revision && canSyncWithFirebase()) void syncPendingLocalChanges();
     }
 }
 
 async function guardarCambios() {
+    if (!requireStaff()) return;
     const savedLocalCopy = savePendingLocalChanges();
     if (!savedLocalCopy && !canSyncWithFirebase()) {
         showStatus("No se pudo guardar una copia local. No cierres la app hasta recuperar conexion.", "error");
@@ -1397,6 +1427,7 @@ function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryA
     HOUSE_ORDER.forEach((casa) => {
         document.getElementById(`base-${casa}`).value = db.bases[casa];
     });
+    updateStaffUI();
 }
 
 window.mostrarHistorialCopas = () => {
@@ -1461,6 +1492,7 @@ window.descargarTarjetaCopa = async (cupNumber) => {
 };
 
 window.registrarPuntos = async (casa) => {
+    if (!requireStaff()) return;
     if (!HOUSE_ORDER.includes(casa)) {
         return;
     }
@@ -1492,6 +1524,7 @@ window.registrarPuntos = async (casa) => {
 };
 
 window.deshacerMovimiento = async (index) => {
+    if (!requireStaff()) return;
     const registro = db.historial[index];
     if (!registro) {
         return;
@@ -1509,6 +1542,7 @@ window.deshacerMovimiento = async (index) => {
 };
 
 window.actualizarBases = async () => {
+    if (!requireStaff()) return;
     HOUSE_ORDER.forEach((casa) => {
         db.bases[casa] = Number.parseInt(document.getElementById(`base-${casa}`).value, 10) || 0;
     });
@@ -1518,6 +1552,7 @@ window.actualizarBases = async () => {
 };
 
 window.crearActividad = async () => {
+    if (!requireStaff()) return;
     const nombre = nuevaActividadEl.value.trim();
 
     if (!nombre) {
@@ -1538,6 +1573,7 @@ window.crearActividad = async () => {
 };
 
 window.borrarActividad = async (index) => {
+    if (!requireStaff()) return;
     if (db.actividades.length === 1) {
         showStatus("Debe quedar al menos una actividad activa.", "warning");
         return;
@@ -1551,6 +1587,7 @@ window.borrarActividad = async (index) => {
 };
 
 window.finalizarCopa = async () => {
+    if (!requireStaff()) return;
     const puntajesFinales = getScoreSnapshot();
     const leaderInfo = getLeaderInfo(puntajesFinales);
 
@@ -1621,6 +1658,7 @@ window.finalizarCopa = async () => {
 };
 
 window.resetearTodo = async () => {
+    if (!requireStaff()) return;
     if (!confirm("¿Reiniciar la copa actual? Esto borrará puntos, actividades y movimientos sin tocar el historial de copas.")) {
         return;
     }
@@ -1647,6 +1685,7 @@ window.addEventListener("popstate", mostrarVistaDesdeUrl);
 window.addEventListener("hashchange", mostrarVistaDesdeUrl);
 mostrarVistaDesdeUrl();
 
+updateStaffUI();
 if (restoreLocalState()) {
     renderizarUI();
     hideLoadingOverlay();
@@ -1656,7 +1695,43 @@ if (restoreLocalState()) {
 try {
     const app = initializeApp(firebaseConfig);
     const dbCloud = getDatabase(app);
+    const auth = getAuth(app);
     copaRef = ref(dbCloud, "wizarcon_copa");
+    staffLogin.addEventListener("click", async () => {
+        try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+        catch (error) { showStatus(`No se pudo iniciar sesión (${error.code || "error"}).`, "error"); }
+    });
+    staffLogout.addEventListener("click", async () => {
+        if (isSyncingPendingChanges) { showStatus("Esperá a que termine la sincronización antes de cerrar sesión.", "warning"); return; }
+        if (hasPendingLocalChanges && !confirm("Hay cambios pendientes. Se conservarán en este dispositivo para esta cuenta. ¿Cerrar sesión?")) return;
+        try { await signOut(auth); }
+        catch (error) { showStatus("No se pudo cerrar sesión.", "error"); }
+    });
+    onAuthStateChanged(auth, user => {
+        if (staffUnsubscribe) staffUnsubscribe();
+        staffUnsubscribe = null;
+        authUser = user;
+        staffAuthorized = false;
+        hasPendingLocalChanges = false;
+        pendingRevision++;
+        pendingStateKey = user ? `wizarcon_copa_pending_state_${user.uid}` : null;
+        if (cloudReady) db = normalizeState(latestCloudState);
+        renderizarUI();
+        if (!user) return;
+        const uid = user.uid;
+        staffUnsubscribe = onValue(ref(dbCloud, `staff/${uid}`), snapshot => {
+            if (authUser?.uid !== uid) return;
+            const wasAuthorized = staffAuthorized;
+            staffAuthorized = snapshot.val() === true;
+            if (staffAuthorized && !wasAuthorized && cloudReady) {
+                const pending = readLocalState(pendingStateKey);
+                if (pending) { db = pending; hasPendingLocalChanges = true; pendingRevision++; }
+            }
+            if (!staffAuthorized) { hasPendingLocalChanges = false; if (cloudReady) db = normalizeState(latestCloudState); }
+            renderizarUI();
+            if (staffAuthorized) void syncPendingLocalChanges();
+        }, () => { if (authUser?.uid === uid) { staffAuthorized = false; hasPendingLocalChanges = false; if (cloudReady) db = normalizeState(latestCloudState); renderizarUI(); } });
+    });
     const connectedRef = ref(dbCloud, ".info/connected");
 
     onValue(connectedRef, (snapshot) => {
@@ -1673,8 +1748,15 @@ try {
         copaRef,
         (snapshot) => {
             const data = snapshot.val();
+            const firstSnapshot = !cloudReady;
+            latestCloudState = data;
+            cloudReady = true;
+            if (firstSnapshot && staffAuthorized && pendingStateKey) {
+                const pending = readLocalState(pendingStateKey);
+                if (pending) { db = pending; hasPendingLocalChanges = true; pendingRevision++; }
+            }
 
-            if (hasPendingLocalChanges) {
+            if (hasPendingLocalChanges && canEditCup()) {
                 renderizarUI();
                 hideLoadingOverlay();
                 void syncPendingLocalChanges();
@@ -1683,17 +1765,14 @@ try {
 
             db = normalizeState(data);
 
-            if (data === null) {
-                void guardarCambios();
-            } else {
-                saveLastSyncedState();
-                updateSyncStatus();
-            }
+            if (data !== null) saveLastSyncedState();
+            updateSyncStatus();
 
             renderizarUI();
             hideLoadingOverlay();
         },
         (error) => {
+            cloudReady = false;
             console.error("No se pudo sincronizar la copa.", error);
             showStatus("No se pudo sincronizar con Firebase. Revisá la conexión antes de seguir.", "error");
             renderizarUI();
