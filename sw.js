@@ -1,4 +1,4 @@
-const CACHE_NAME = "wizarcon-v4.4.6";
+const CACHE_NAME = "wizarcon-v4.4.7";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
 const ASSETS = [
   "./",
@@ -26,7 +26,7 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE_NAME).then(async (cache) => {
       await cache.addAll(ASSETS.map(path => new Request(new URL(path, self.registration.scope), {cache: "reload"})));
       const html = await cache.match(new URL("index.html", self.registration.scope));
-      if (!html || !(await html.text()).includes("style.css?v=4.4.6")) throw new Error("La publicación aún no contiene la versión esperada");
+      if (!html || !(await html.text()).includes("Versión 4.4.7")) throw new Error("La publicación aún no contiene la versión esperada");
     }).then(async () => { const existing = await caches.keys(); if (existing.includes('wizarcon-v4.4.1.')) await self.skipWaiting(); }),
   );
 });
