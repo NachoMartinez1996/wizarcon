@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="Favicon/android-chrome-192x192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="Favicon/apple-touch-icon.png">
     <meta name="theme-color" content="#0e1a40">
-    <link rel="stylesheet" href="style.css?v=4.4.5">
+    <link rel="stylesheet" href="style.css?v=4.4.6">
 <script defer src="./pwa-dialogs.js?v=1"></script><script>(()=>{const key='wizarcon:appearance:v1',def='dark',m=matchMedia('(prefers-color-scheme: dark)'),valid=v=>['light','dark','system'].includes(v);let mode=def;try{const v=localStorage.getItem(key);if(valid(v))mode=v}catch{}function apply(){const t=mode==='system'?(m.matches?'dark':'light'):mode;document.documentElement.dataset.pwaTheme=t;document.documentElement.style.colorScheme=t;document.querySelectorAll('[data-pwa-appearance-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pwaAppearanceChoice===mode)))}apply();document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[data-pwa-appearance-choice]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.pwaAppearanceChoice;try{localStorage.setItem(key,mode)}catch{}apply()}));apply()});m.addEventListener('change',()=>{if(mode==='system')apply()});window.addEventListener('storage',e=>{if(e.key===key){mode=valid(e.newValue)?e.newValue:def;apply()}})})();</script></head>
 
 <body>
@@ -20,6 +20,7 @@
     <p id="status-banner" class="status-banner is-hidden" role="status" aria-live="polite"></p>
 
     <h1>🏆 Copa de las Casas</h1><div class="pwa-appearance"><span>Apariencia</span><div role="group" aria-label="Apariencia"><button type="button" data-pwa-appearance-choice="light" aria-pressed="false">☀ Claro</button><button type="button" data-pwa-appearance-choice="dark" aria-pressed="true">☾ Oscuro</button><button type="button" data-pwa-appearance-choice="system" aria-pressed="false">◐ Sistema</button></div></div>
+    <p class="appearance-version" aria-label="Versión de WizarCon">Versión 4.4.6</p>
 
     <main id="vista-copa" class="app-view">
     <div class="card">
@@ -99,7 +100,7 @@
         <div id="ceremonia-contenido"></div>
     </section>
 
-    <script type="module" src="script.js?v=4.4.5"></script>
+    <script type="module" src="script.js?v=4.4.6"></script>
 <script defer src="./pwa-update.js?v=2"></script></body>
 
 </html>

@@ -832,3 +832,13 @@
 :root[data-pwa-theme="light"] .movement-empty { color: var(--score-muted); }
 :root[data-pwa-theme="light"] .historial-container .btn-undo { background: #ffb74d; color: #352200; font-weight: 700; }
 :root[data-pwa-theme="light"] .historial-container .btn-undo:focus-visible { outline: 3px solid #765000; outline-offset: 2px; }
+
+/* Colores explícitos por casa, independientes de la casa líder. */
+:root[data-pwa-theme="light"] {--house-gry-text:#80202b;--house-huf-text:#765000;--house-rav-text:#223f78;--house-sly-text:#1a5c3b}
+:root[data-pwa-theme="dark"] {--house-gry-text:#ffa3a8;--house-huf-text:#ffdb70;--house-rav-text:#adc8ff;--house-sly-text:#95e1b4}
+#tabla-posiciones .score-house, .cup-detail-ranking .score-house, .historial-container .score-house {font-weight:750}
+#tabla-posiciones .score-house[data-house="Gryffindor"], .cup-detail-ranking .score-house[data-house="Gryffindor"], .historial-container .score-house[data-house="Gryffindor"] {color:var(--house-gry-text)}
+#tabla-posiciones .score-house[data-house="Hufflepuff"], .cup-detail-ranking .score-house[data-house="Hufflepuff"], .historial-container .score-house[data-house="Hufflepuff"] {color:var(--house-huf-text)}
+#tabla-posiciones .score-house[data-house="Ravenclaw"], .cup-detail-ranking .score-house[data-house="Ravenclaw"], .historial-container .score-house[data-house="Ravenclaw"] {color:var(--house-rav-text)}
+#tabla-posiciones .score-house[data-house="Slytherin"], .cup-detail-ranking .score-house[data-house="Slytherin"], .historial-container .score-house[data-house="Slytherin"] {color:var(--house-sly-text)}
+.appearance-version{text-align:center;color:var(--text);font-size:.75rem;margin:-5px 0 14px}

@@ -1,10 +1,10 @@
-const CACHE_NAME = "wizarcon-v4.4.5";
+const CACHE_NAME = "wizarcon-v4.4.6";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=4.4.5",
-  "./script.js?v=4.4.5",
+  "./style.css?v=4.4.6",
+  "./script.js?v=4.4.6",
   "./pwa-update.js?v=2",
   "./pwa-dialogs.js?v=1",
   "./manifest.json",
@@ -23,7 +23,11 @@ function shouldCache(request) {
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(async () => { const existing = await caches.keys(); if (existing.includes('wizarcon-v4.4.1.')) await self.skipWaiting(); }),
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(ASSETS.map(path => new Request(new URL(path, self.registration.scope), {cache: "reload"})));
+      const html = await cache.match(new URL("index.html", self.registration.scope));
+      if (!html || !(await html.text()).includes("style.css?v=4.4.6")) throw new Error("La publicación aún no contiene la versión esperada");
+    }).then(async () => { const existing = await caches.keys(); if (existing.includes('wizarcon-v4.4.1.')) await self.skipWaiting(); }),
   );
 });
 
@@ -38,26 +42,23 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") {
-    return;
-  }
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-
-      return fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse.ok && shouldCache(event.request)) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
-          }
-
-          return networkResponse;
-        })
-        .catch(() => cachedResponse);
-    }),
-  );
+  const request = event.request;
+  if (request.method !== "GET" || !shouldCache(request)) return;
+  if (new URL(request.url).origin === self.location.origin && !request.url.startsWith(self.registration.scope)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    if (request.mode === "navigate") {
+      const shell = await cache.match(new URL("index.html", self.registration.scope));
+      if (shell) return shell;
+    }
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    } catch {
+      return Response.error();
+    }
+  })());
 });
