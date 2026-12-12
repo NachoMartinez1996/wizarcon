@@ -794,3 +794,41 @@
 :root[data-pwa-theme="dark"]{--pwa-ctl-accent:#ffd700;--pwa-ctl-bg:#252820;--pwa-ctl-ink:#e5eee3;--pwa-ctl-line:#5b6757;--pwa-ctl-on:#151f18}
 .pwa-appearance{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px auto;font-size:.85rem;color:var(--pwa-ctl-ink);width:100%}.pwa-appearance>div{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:3px}.pwa-appearance button{font:inherit;cursor:pointer;min-height:44px;padding:8px 12px;border:1px solid var(--pwa-ctl-line);border-radius:9px;background:var(--pwa-ctl-bg);color:var(--pwa-ctl-ink);box-shadow:none}.pwa-appearance button[aria-pressed="true"]{background:var(--pwa-ctl-accent);border-color:var(--pwa-ctl-accent);color:var(--pwa-ctl-on);font-weight:700}.pwa-appearance button:focus-visible{outline:2px solid var(--pwa-ctl-accent);outline-offset:2px}
 :root[data-pwa-theme="light"] .house-btn{color:white}:root[data-pwa-theme="light"] .btn-huf{color:black}
+
+/* Contraste de clasificación e historial: colores de texto separados de las insignias. */
+.historial-container .score-house { color: #ffd700; font-weight: 700; }
+.movement-positive { color: #4caf50; font-weight: 700; }
+.movement-negative { color: #ff4444; font-weight: 700; }
+.movement-meta { color: #aaa; }
+.movement-empty { text-align: center; color: #aaa; font-size: .85rem; }
+:root[data-pwa-theme="light"] {
+    --score-ink: #202632;
+    --score-muted: #46515e;
+    --score-gold: #765000;
+}
+:root[data-pwa-theme="light"] body { --accent: var(--score-gold); }
+:root[data-pwa-theme="light"] body.house-gryffindor { --accent: #80202b; }
+:root[data-pwa-theme="light"] body.house-hufflepuff { --accent: #765000; }
+:root[data-pwa-theme="light"] body.house-ravenclaw { --accent: #223f78; }
+:root[data-pwa-theme="light"] body.house-slytherin { --accent: #1a5c3b; }
+:root[data-pwa-theme="light"] #tabla-posiciones,
+:root[data-pwa-theme="light"] .cup-detail-ranking table { color: var(--score-ink); background: #fafafa; border-collapse: separate; border-spacing: 0; border: 1px solid #adb5bc; border-radius: 8px; overflow: hidden; }
+:root[data-pwa-theme="light"] #tabla-posiciones th { background: #dce3e9; color: #202632; font-weight: 800; }
+:root[data-pwa-theme="light"] :is(#tabla-posiciones,.cup-detail-ranking) td,
+:root[data-pwa-theme="light"] #tabla-posiciones th { border-bottom-color: #b6bfc7; }
+:root[data-pwa-theme="light"] :is(#tabla-posiciones,.cup-detail-ranking) .total-pts { color: #202632; font-weight: 800; }
+:root[data-pwa-theme="light"] #tabla-posiciones tr.is-leading td { background: #f3e6b8; }
+:root[data-pwa-theme="light"] #tabla-posiciones tr.is-leading td:first-child { box-shadow: inset 4px 0 var(--accent); }
+:root[data-pwa-theme="light"] .winner-banner { background: #f3e6b8; color: #483300; border-left-color: var(--accent); }
+:root[data-pwa-theme="light"] .score-house { color: var(--score-ink); font-weight: 750; }
+:root[data-pwa-theme="light"] .score-house[data-house="Gryffindor"] { color: #80202b; }
+:root[data-pwa-theme="light"] .score-house[data-house="Hufflepuff"] { color: #765000; }
+:root[data-pwa-theme="light"] .score-house[data-house="Ravenclaw"] { color: #223f78; }
+:root[data-pwa-theme="light"] .score-house[data-house="Slytherin"] { color: #1a5c3b; }
+:root[data-pwa-theme="light"] .historial-container .act-item { background: #f4f6f7; border: 1px solid #b9c3ca; color: var(--score-ink); }
+:root[data-pwa-theme="light"] .movement-positive { color: #176137; }
+:root[data-pwa-theme="light"] .movement-negative { color: #a2202b; }
+:root[data-pwa-theme="light"] .movement-meta,
+:root[data-pwa-theme="light"] .movement-empty { color: var(--score-muted); }
+:root[data-pwa-theme="light"] .historial-container .btn-undo { background: #ffb74d; color: #352200; font-weight: 700; }
+:root[data-pwa-theme="light"] .historial-container .btn-undo:focus-visible { outline: 3px solid #765000; outline-offset: 2px; }

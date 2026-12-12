@@ -819,7 +819,7 @@ function buildCupScoreHtml(scoreRows) {
                 <table>
                     ${scoreRows.map((row, index) => `
                         <tr>
-                            <td>${index + 1}. ${formatHouseName(row.casa)}</td>
+                            <td class="score-house" data-house="${escapeHtml(row.casa)}">${index + 1}. ${formatHouseName(row.casa)}</td>
                             <td style="text-align:right" class="total-pts">${row.puntos}</td>
                         </tr>
                     `).join("")}
@@ -1344,24 +1344,24 @@ function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryA
         .filter(({ registro }) => filtroActivo === ALL_ACTIVITIES_FILTER || registro.actividad === filtroActivo);
 
     if (db.historial.length === 0) {
-        historialEl.innerHTML = '<p style="text-align:center; color:#888; font-size:0.85rem;">No hay movimientos registrados.</p>';
+        historialEl.innerHTML = '<p class="movement-empty">No hay movimientos registrados.</p>';
     } else if (registrosHistorial.length === 0) {
-        historialEl.innerHTML = '<p style="text-align:center; color:#888; font-size:0.85rem;">No hay movimientos para esta actividad.</p>';
+        historialEl.innerHTML = '<p class="movement-empty">No hay movimientos para esta actividad.</p>';
     } else {
         historialEl.innerHTML = registrosHistorial
             .reverse()
             .map(({ registro, index }) => {
                 const sign = registro.puntos > 0 ? "+" : "";
-                const color = registro.puntos > 0 ? "#4CAF50" : "#ff4444";
+                const movementClass = registro.puntos > 0 ? "movement-positive" : "movement-negative";
                 const fecha = formatHistoryDate(registro);
 
                 return `
                     <div class="act-item" style="font-size: 0.85rem; padding: 10px;">
                         <div style="flex-grow: 1;">
-                            <strong style="color: #ffd700;">${escapeHtml(registro.casa)}</strong>:
-                            <span style="color:${color}; font-weight:bold;">${sign}${registro.puntos} pts</span>
+                            <strong class="score-house" data-house="${escapeHtml(registro.casa)}">${escapeHtml(registro.casa)}</strong>:
+                            <span class="${movementClass}">${sign}${registro.puntos} pts</span>
                             <br>
-                            <span style="color:#aaa;">${escapeHtml(registro.actividad)} • ${escapeHtml(fecha)} • 🕒 ${escapeHtml(registro.hora)}</span>
+                            <span class="movement-meta">${escapeHtml(registro.actividad)} • ${escapeHtml(fecha)} • 🕒 ${escapeHtml(registro.hora)}</span>
                         </div>
                         <button class="btn-undo" onclick="deshacerMovimiento(${index})">↩ Deshacer</button>
                     </div>
@@ -1382,7 +1382,7 @@ function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryA
         <tr><th>Casa</th><th style="text-align:right">Total</th></tr>
         ${casasOrdenadas.map((casa) => `
             <tr class="${leaderInfo.winner === casa ? "is-leading" : ""}">
-                <td>${HOUSE_ICONS[casa]} ${escapeHtml(casa)}</td>
+                <td class="score-house" data-house="${escapeHtml(casa)}">${HOUSE_ICONS[casa]} ${escapeHtml(casa)}</td>
                 <td style="text-align:right" class="total-pts">${puntajesActuales[casa]}</td>
             </tr>
         `).join("")}
