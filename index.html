@@ -12,19 +12,19 @@
     <link rel="apple-touch-icon" sizes="180x180" href="Favicon/apple-touch-icon.png">
     <meta name="theme-color" content="#0e1a40">
     <link rel="stylesheet" href="style.css">
-<script defer src="./pwa-dialogs.js?v=1"></script></head>
+<script defer src="./pwa-dialogs.js?v=1"></script><script>(()=>{const key='wizarcon:appearance:v1',def='dark',m=matchMedia('(prefers-color-scheme: dark)'),valid=v=>['light','dark','system'].includes(v);let mode=def;try{const v=localStorage.getItem(key);if(valid(v))mode=v}catch{}function apply(){const t=mode==='system'?(m.matches?'dark':'light'):mode;document.documentElement.dataset.pwaTheme=t;document.documentElement.style.colorScheme=t;document.querySelectorAll('[data-pwa-appearance-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pwaAppearanceChoice===mode)))}apply();document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('[data-pwa-appearance-choice]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.pwaAppearanceChoice;try{localStorage.setItem(key,mode)}catch{}apply()}));apply()});m.addEventListener('change',()=>{if(mode==='system')apply()});window.addEventListener('storage',e=>{if(e.key===key){mode=valid(e.newValue)?e.newValue:def;apply()}})})();</script></head>
 
 <body>
 
     <div id="loading-overlay" role="status" aria-live="polite">🔮 Conectando con el Ministerio...</div>
     <p id="status-banner" class="status-banner is-hidden" role="status" aria-live="polite"></p>
 
-    <h1>🏆 Copa de las Casas</h1>
+    <h1>🏆 Copa de las Casas</h1><div class="pwa-appearance"><span>Apariencia</span><div role="group" aria-label="Apariencia"><button type="button" data-pwa-appearance-choice="light" aria-pressed="false">☀ Claro</button><button type="button" data-pwa-appearance-choice="dark" aria-pressed="true">☾ Oscuro</button><button type="button" data-pwa-appearance-choice="system" aria-pressed="false">◐ Sistema</button></div></div>
 
     <main id="vista-copa" class="app-view">
     <div class="card">
         <h3>⚡ Cargar Puntos</h3>
-        <p style="font-size: 0.8rem; color: #aaa; text-align: center; margin-top: -10px;">(Para restar, escribí un
+        <p style="font-size: 0.8rem; color: var(--pwa-tone-69, #aaa); text-align: center; margin-top: -10px;">(Para restar, escribí un
             número negativo como -10)</p>
         <label>Actividad:</label>
         <select id="select-actividad"></select>
@@ -57,7 +57,7 @@
         </div>
     </div>
 
-    <div class="card" style="border-style: dashed; border-color: #555;">
+    <div class="card" style="border-style: dashed; border-color: var(--pwa-tone-68, #555);">
         <h3>⚙️ Ajustes del Evento</h3>
         <h4>1. Puntos Iniciales</h4>
         <div class="house-grid" style="grid-template-columns: repeat(4, 1fr); font-size: 0.7rem;">
@@ -66,17 +66,17 @@
             <div>Rav<input type="number" id="base-Ravenclaw" onchange="actualizarBases()"></div>
             <div>Sly<input type="number" id="base-Slytherin" onchange="actualizarBases()"></div>
         </div>
-        <hr style="border:0; border-top:1px solid #333; margin:20px 0;">
+        <hr style="border:0; border-top:1px solid var(--pwa-tone-37, #333); margin:20px 0;">
         <h4>2. Actividades</h4>
         <div style="display:flex; gap:5px;">
             <input type="text" id="nueva-act-nombre" placeholder="Nombre">
             <button onclick="crearActividad()"
-                style="background:#4CAF50; color:white; border:none; border-radius:8px; padding:0 15px;">+</button>
+                style="background:var(--pwa-tone-51, #4CAF50); color:var(--pwa-tone-33, white); border:none; border-radius:8px; padding:0 15px;">+</button>
         </div>
         <div id="lista-actividades" style="margin-top:15px;"></div>
         <button onclick="finalizarCopa()" class="btn-finish-cup">🏁 Finalizar Copa</button>
         <button onclick="resetearTodo()"
-            style="width:100%; background:none; border:1px solid #ff4444; color:#ff4444; margin-top:10px; padding:10px; border-radius:8px;">🗑️
+            style="width:100%; background:none; border:1px solid var(--pwa-tone-35, #ff4444); color:var(--pwa-tone-35, #ff4444); margin-top:10px; padding:10px; border-radius:8px;">🗑️
             Reiniciar Copa Actual</button>
     </div>
     </main>

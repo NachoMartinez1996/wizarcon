@@ -3,17 +3,17 @@
             --hufflepuff: #ecb939;
             --ravenclaw: #0e1a40;
             --slytherin: #1a472a;
-            --bg: #121212;
-            --card: #1e1e1e;
-            --text: #e0e0e0;
-            --accent: #ffd700;
-            --house-bg: linear-gradient(145deg, #121212 0%, #171717 54%, #080808 100%);
-            --house-glow: rgba(255, 215, 0, 0.13);
+            --bg: var(--pwa-tone-1, #121212);
+            --card: var(--pwa-tone-2, #1e1e1e);
+            --text: var(--pwa-tone-3, #e0e0e0);
+            --accent: var(--pwa-tone-4, #ffd700);
+            --house-bg: linear-gradient(145deg, var(--pwa-tone-1, #121212) 0%, var(--pwa-tone-5, #171717) 54%, var(--pwa-tone-6, #080808) 100%);
+            --house-glow: var(--pwa-tone-7, rgba(255, 215, 0, 0.13));
         }
 
         html {
             min-height: 100%;
-            background: #121212;
+            background: var(--pwa-tone-1, #121212);
         }
 
         body {
@@ -43,42 +43,42 @@
             inset: 0;
             background:
                 radial-gradient(circle at 16% 10%, var(--house-glow), transparent 34%),
-                radial-gradient(circle at 82% 0%, rgba(255, 255, 255, 0.08), transparent 24%),
-                linear-gradient(180deg, rgba(0, 0, 0, 0.1), #121212 92%);
+                radial-gradient(circle at 82% 0%, var(--pwa-tone-8, rgba(255, 255, 255, 0.08)), transparent 24%),
+                linear-gradient(180deg, var(--pwa-tone-9, rgba(0, 0, 0, 0.1)), var(--pwa-tone-1, #121212) 92%);
             z-index: -1;
             pointer-events: none;
         }
 
         body.house-gryffindor {
-            --accent: #d3a625;
-            --house-bg: linear-gradient(145deg, #2b0507 0%, #740001 34%, #1f1110 64%, #d3a625 115%);
-            --house-glow: rgba(211, 166, 37, 0.25);
+            --accent: var(--pwa-tone-10, #d3a625);
+            --house-bg: linear-gradient(145deg, var(--pwa-tone-11, #2b0507) 0%, var(--pwa-tone-12, #740001) 34%, var(--pwa-tone-13, #1f1110) 64%, var(--pwa-tone-10, #d3a625) 115%);
+            --house-glow: var(--pwa-tone-14, rgba(211, 166, 37, 0.25));
         }
 
         body.house-hufflepuff {
-            --accent: #ecb939;
-            --house-bg: linear-gradient(145deg, #0b0b0b 0%, #2d2510 42%, #ecb939 118%);
-            --house-glow: rgba(236, 185, 57, 0.23);
+            --accent: var(--pwa-tone-15, #ecb939);
+            --house-bg: linear-gradient(145deg, var(--pwa-tone-16, #0b0b0b) 0%, var(--pwa-tone-17, #2d2510) 42%, var(--pwa-tone-15, #ecb939) 118%);
+            --house-glow: var(--pwa-tone-18, rgba(236, 185, 57, 0.23));
         }
 
         body.house-ravenclaw {
-            --accent: #946b2d;
-            --house-bg: linear-gradient(145deg, #071127 0%, #0e1a40 42%, #2e2418 78%, #946b2d 120%);
-            --house-glow: rgba(148, 107, 45, 0.22);
+            --accent: var(--pwa-tone-19, #946b2d);
+            --house-bg: linear-gradient(145deg, var(--pwa-tone-20, #071127) 0%, var(--pwa-tone-21, #0e1a40) 42%, var(--pwa-tone-22, #2e2418) 78%, var(--pwa-tone-19, #946b2d) 120%);
+            --house-glow: var(--pwa-tone-23, rgba(148, 107, 45, 0.22));
         }
 
         body.house-slytherin {
-            --accent: #c0c0c0;
-            --house-bg: linear-gradient(145deg, #06140c 0%, #1a472a 42%, #273029 75%, #c0c0c0 120%);
-            --house-glow: rgba(192, 192, 192, 0.2);
+            --accent: var(--pwa-tone-24, #c0c0c0);
+            --house-bg: linear-gradient(145deg, var(--pwa-tone-25, #06140c) 0%, var(--pwa-tone-26, #1a472a) 42%, var(--pwa-tone-27, #273029) 75%, var(--pwa-tone-24, #c0c0c0) 120%);
+            --house-glow: var(--pwa-tone-28, rgba(192, 192, 192, 0.2));
         }
 
         .card {
-            background: rgba(30, 30, 30, 0.93);
+            background: var(--pwa-tone-29, rgba(30, 30, 30, 0.93));
             padding: 20px;
             border-radius: 8px;
             margin-bottom: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            border: 1px solid var(--pwa-tone-30, rgba(255, 255, 255, 0.12));
             box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
         }
 
@@ -94,10 +94,10 @@
             width: 100%;
             padding: 12px;
             margin: 10px 0;
-            border: 1px solid #444;
+            border: 1px solid var(--pwa-tone-31, #444);
             border-radius: 8px;
-            background: #2a2a2a;
-            color: white;
+            background: var(--pwa-tone-32, #2a2a2a);
+            color: var(--pwa-tone-33, white);
             box-sizing: border-box;
         }
 
@@ -123,7 +123,7 @@
         .house-btn {
             border: none;
             padding: 18px 5px;
-            color: white;
+            color: var(--pwa-tone-33, white);
             border-radius: 10px;
             font-weight: bold;
             cursor: pointer;
@@ -143,7 +143,7 @@
 
         .btn-huf {
             background: var(--hufflepuff);
-            color: black;
+            color: var(--pwa-tone-34, black);
             box-shadow: 0 4px #b08d2b;
         }
 
@@ -161,15 +161,15 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #2a2a2a;
+            background: var(--pwa-tone-32, #2a2a2a);
             padding: 8px 12px;
             margin-bottom: 5px;
             border-radius: 5px;
         }
 
         .btn-del {
-            background: #ff4444;
-            color: white;
+            background: var(--pwa-tone-35, #ff4444);
+            color: var(--pwa-tone-33, white);
             border: none;
             border-radius: 4px;
             padding: 5px 10px;
@@ -182,8 +182,8 @@
         }
 
         .btn-undo {
-            background: #ff9800;
-            color: white;
+            background: var(--pwa-tone-36, #ff9800);
+            color: var(--pwa-tone-33, white);
             border: none;
             border-radius: 4px;
             padding: 5px 10px;
@@ -202,7 +202,7 @@
         td {
             padding: 12px 8px;
             text-align: left;
-            border-bottom: 1px solid #333;
+            border-bottom: 1px solid var(--pwa-tone-37, #333);
         }
 
         .total-pts {
@@ -212,15 +212,15 @@
         }
 
         tr.is-leading td {
-            background: rgba(255, 255, 255, 0.055);
+            background: var(--pwa-tone-38, rgba(255, 255, 255, 0.055));
         }
 
         .winner-banner {
             margin: 0 0 8px;
             padding: 10px 12px;
             border-left: 4px solid var(--accent);
-            background: rgba(255, 255, 255, 0.055);
-            color: #f5f5f5;
+            background: var(--pwa-tone-38, rgba(255, 255, 255, 0.055));
+            color: var(--pwa-tone-39, #f5f5f5);
             font-weight: 700;
         }
 
@@ -235,17 +235,17 @@
             width: 100%;
             margin-top: 14px;
             padding: 11px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(255, 255, 255, 0.08);
-            color: #f4f4f4;
+            border: 1px solid var(--pwa-tone-40, rgba(255, 255, 255, 0.18));
+            background: var(--pwa-tone-8, rgba(255, 255, 255, 0.08));
+            color: var(--pwa-tone-41, #f4f4f4);
         }
 
         .btn-back-view {
             margin-bottom: 14px;
             padding: 10px 14px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
+            border: 1px solid var(--pwa-tone-40, rgba(255, 255, 255, 0.18));
             background: rgba(0, 0, 0, 0.22);
-            color: #f4f4f4;
+            color: var(--pwa-tone-41, #f4f4f4);
         }
 
         .btn-secondary-view:active,
@@ -273,15 +273,15 @@
         }
 
         .btn-share-card {
-            border: 1px solid rgba(255, 215, 0, 0.55);
-            background: rgba(255, 215, 0, 0.12);
-            color: #ffe891;
+            border: 1px solid var(--pwa-tone-42, rgba(255, 215, 0, 0.55));
+            background: var(--pwa-tone-43, rgba(255, 215, 0, 0.12));
+            color: var(--pwa-tone-44, #ffe891);
         }
 
         .btn-download-card {
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            background: rgba(255, 255, 255, 0.075);
-            color: #f4f4f4;
+            border: 1px solid var(--pwa-tone-40, rgba(255, 255, 255, 0.18));
+            background: var(--pwa-tone-45, rgba(255, 255, 255, 0.075));
+            color: var(--pwa-tone-41, #f4f4f4);
         }
 
         .btn-share-card:active,
@@ -311,7 +311,7 @@
         .cup-row:hover td,
         .cup-row:focus td,
         .cup-row.is-selected td {
-            background: rgba(255, 255, 255, 0.055);
+            background: var(--pwa-tone-38, rgba(255, 255, 255, 0.055));
         }
 
         .cup-row.is-selected td:first-child {
@@ -320,10 +320,10 @@
 
         .btn-cup-detail {
             padding: 6px 10px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
+            border: 1px solid var(--pwa-tone-40, rgba(255, 255, 255, 0.18));
             border-radius: 6px;
-            background: rgba(255, 255, 255, 0.08);
-            color: #f4f4f4;
+            background: var(--pwa-tone-8, rgba(255, 255, 255, 0.08));
+            color: var(--pwa-tone-41, #f4f4f4);
             cursor: pointer;
             font-weight: 700;
         }
@@ -346,14 +346,14 @@
         .cup-stat span,
         .cup-stat small {
             display: block;
-            color: #bdbdbd;
+            color: var(--pwa-tone-46, #bdbdbd);
             font-size: 0.78rem;
         }
 
         .cup-stat strong {
             display: block;
             margin: 3px 0;
-            color: #fff;
+            color: var(--pwa-tone-47, #fff);
             font-size: 1rem;
         }
 
@@ -361,7 +361,7 @@
             display: grid;
             gap: 8px;
             padding-top: 4px;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 1px solid var(--pwa-tone-30, rgba(255, 255, 255, 0.12));
         }
 
         .house-win-list div {
@@ -369,7 +369,7 @@
             justify-content: space-between;
             gap: 12px;
             align-items: center;
-            color: #ddd;
+            color: var(--pwa-tone-48, #ddd);
             font-size: 0.86rem;
         }
 
@@ -381,7 +381,7 @@
         .cup-detail {
             margin-top: 18px;
             padding-top: 18px;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 1px solid var(--pwa-tone-30, rgba(255, 255, 255, 0.12));
         }
 
         .cup-detail-header {
@@ -395,14 +395,14 @@
         .cup-detail-header span,
         .cup-detail-header small,
         .cup-detail-note {
-            color: #bdbdbd;
+            color: var(--pwa-tone-46, #bdbdbd);
             font-size: 0.84rem;
         }
 
         .cup-detail-header strong {
             display: block;
             margin-top: 3px;
-            color: #fff;
+            color: var(--pwa-tone-47, #fff);
             font-size: 1.25rem;
         }
 
@@ -426,14 +426,14 @@
 
         .cup-detail-summary span {
             display: block;
-            color: #bdbdbd;
+            color: var(--pwa-tone-46, #bdbdbd);
             font-size: 0.78rem;
         }
 
         .cup-detail-summary strong {
             display: block;
             margin-top: 3px;
-            color: #fff;
+            color: var(--pwa-tone-47, #fff);
         }
 
         .cup-detail-section {
@@ -448,10 +448,10 @@
 
         .cup-activity-list span {
             padding: 5px 8px;
-            border: 1px solid rgba(255, 255, 255, 0.13);
+            border: 1px solid var(--pwa-tone-49, rgba(255, 255, 255, 0.13));
             border-radius: 6px;
-            background: rgba(255, 255, 255, 0.055);
-            color: #ededed;
+            background: var(--pwa-tone-38, rgba(255, 255, 255, 0.055));
+            color: var(--pwa-tone-50, #ededed);
             font-size: 0.84rem;
         }
 
@@ -468,8 +468,8 @@
             justify-content: space-between;
             gap: 12px;
             padding: 8px 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            color: #ddd;
+            border-bottom: 1px solid var(--pwa-tone-8, rgba(255, 255, 255, 0.08));
+            color: var(--pwa-tone-48, #ddd);
             font-size: 0.84rem;
         }
 
@@ -478,11 +478,11 @@
         }
 
         .cup-movement.is-positive strong {
-            color: #4CAF50;
+            color: var(--pwa-tone-51, #4CAF50);
         }
 
         .cup-movement.is-negative strong {
-            color: #ff7777;
+            color: var(--pwa-tone-52, #ff7777);
         }
 
         .ceremony-view {
@@ -492,9 +492,9 @@
             border-radius: 8px;
             background:
                 radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--ceremony-secondary) 30%, transparent), transparent 28%),
-                radial-gradient(circle at 78% 12%, rgba(255, 255, 255, 0.18), transparent 24%),
+                radial-gradient(circle at 78% 12%, var(--pwa-tone-40, rgba(255, 255, 255, 0.18)), transparent 24%),
                 linear-gradient(145deg, var(--ceremony-shadow), var(--ceremony-primary) 48%, var(--ceremony-secondary) 145%);
-            border: 1px solid rgba(255, 255, 255, 0.16);
+            border: 1px solid var(--pwa-tone-53, rgba(255, 255, 255, 0.16));
             box-shadow: 0 18px 52px rgba(0, 0, 0, 0.36);
         }
 
@@ -505,7 +505,7 @@
             background:
                 repeating-linear-gradient(
                     92deg,
-                    rgba(255, 255, 255, 0.11) 0 12px,
+                    var(--pwa-tone-54, rgba(255, 255, 255, 0.11)) 0 12px,
                     transparent 12px 150px
                 );
             opacity: 0.2;
@@ -526,7 +526,7 @@
 
         .ceremony-eyebrow {
             margin: 0;
-            color: rgba(255, 255, 255, 0.72);
+            color: var(--pwa-tone-55, rgba(255, 255, 255, 0.72));
             font-size: 0.88rem;
             font-weight: 800;
             letter-spacing: 0.08em;
@@ -535,7 +535,7 @@
 
         .ceremony-shell h2 {
             margin: 0;
-            color: #fff;
+            color: var(--pwa-tone-47, #fff);
             font-size: clamp(2.6rem, 9vw, 5.8rem);
             line-height: 0.95;
             text-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
@@ -556,7 +556,7 @@
         .ceremony-margin,
         .ceremony-note {
             margin: 0;
-            color: rgba(255, 255, 255, 0.82);
+            color: var(--pwa-tone-56, rgba(255, 255, 255, 0.82));
             font-weight: 700;
         }
 
@@ -592,7 +592,7 @@
         }
 
         .ceremony-rank-house {
-            color: #fff;
+            color: var(--pwa-tone-47, #fff);
             font-weight: 850;
         }
 
@@ -660,7 +660,7 @@
         }
 
         .empty-state {
-            color: #888;
+            color: var(--pwa-tone-57, #888);
             font-size: 0.85rem;
             text-align: center;
         }
@@ -669,10 +669,10 @@
             width: 100%;
             margin-top: 20px;
             padding: 11px;
-            border: 1px solid rgba(255, 215, 0, 0.6);
+            border: 1px solid var(--pwa-tone-58, rgba(255, 215, 0, 0.6));
             border-radius: 8px;
-            background: rgba(255, 215, 0, 0.12);
-            color: #ffe891;
+            background: var(--pwa-tone-43, rgba(255, 215, 0, 0.12));
+            color: var(--pwa-tone-44, #ffe891);
             cursor: pointer;
             font-weight: 700;
         }
@@ -687,7 +687,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.8);
+            background: var(--pwa-tone-59, rgba(0, 0, 0, 0.8));
             display: flex;
             justify-content: center;
             align-items: center;
@@ -710,20 +710,20 @@
         }
 
         .status-banner-info {
-            background: rgba(14, 26, 64, 0.45);
-            border-color: rgba(87, 119, 194, 0.55);
+            background: var(--pwa-tone-60, rgba(14, 26, 64, 0.45));
+            border-color: var(--pwa-tone-61, rgba(87, 119, 194, 0.55));
         }
 
         .status-banner-warning {
-            background: rgba(236, 185, 57, 0.12);
-            border-color: rgba(236, 185, 57, 0.4);
-            color: #f8e59a;
+            background: var(--pwa-tone-62, rgba(236, 185, 57, 0.12));
+            border-color: var(--pwa-tone-63, rgba(236, 185, 57, 0.4));
+            color: var(--pwa-tone-64, #f8e59a);
         }
 
         .status-banner-error {
-            background: rgba(255, 68, 68, 0.12);
-            border-color: rgba(255, 68, 68, 0.45);
-            color: #ffb3b3;
+            background: var(--pwa-tone-65, rgba(255, 68, 68, 0.12));
+            border-color: var(--pwa-tone-66, rgba(255, 68, 68, 0.45));
+            color: var(--pwa-tone-67, #ffb3b3);
         }
 
         /* Estilo para el contenedor del historial con scroll */
@@ -740,7 +740,7 @@
         }
 
         .historial-container::-webkit-scrollbar-thumb {
-            background: #555;
+            background: var(--pwa-tone-68, #555);
             border-radius: 3px;
         }
 
@@ -787,3 +787,10 @@
                 gap: 2px;
             }
         }
+
+/* Apariencia: la paleta original se conserva como fallback. */
+:root[data-pwa-theme="light"]{--pwa-tone-1:hsla(0, 0%, 88%, 1);--pwa-tone-2:hsla(0, 0%, 84%, 1);--pwa-tone-3:hsla(0, 0%, 18%, 1);--pwa-tone-4:hsla(51, 100%, 51%, 1);--pwa-tone-5:hsla(0, 0%, 86%, 1);--pwa-tone-6:hsla(0, 0%, 91%, 1);--pwa-tone-7:hsla(51, 100%, 51%, 0.13);--pwa-tone-8:hsla(0, 0%, 8%, 0.08);--pwa-tone-9:hsla(0, 0%, 94%, 0.1);--pwa-tone-10:hsla(44, 70%, 52%, 1);--pwa-tone-11:hsla(357, 79%, 86%, 1);--pwa-tone-12:hsla(359, 100%, 74%, 1);--pwa-tone-13:hsla(4, 32%, 86%, 1);--pwa-tone-14:hsla(44, 70%, 52%, 0.25);--pwa-tone-15:hsla(43, 82%, 45%, 1);--pwa-tone-16:hsla(0, 0%, 90%, 1);--pwa-tone-17:hsla(43, 48%, 84%, 1);--pwa-tone-18:hsla(43, 82%, 45%, 0.23);--pwa-tone-19:hsla(36, 53%, 61%, 1);--pwa-tone-20:hsla(221, 70%, 86%, 1);--pwa-tone-21:hsla(226, 64%, 81%, 1);--pwa-tone-22:hsla(33, 31%, 82%, 1);--pwa-tone-23:hsla(36, 53%, 61%, 0.22);--pwa-tone-24:hsla(0, 0%, 29%, 1);--pwa-tone-25:hsla(146, 54%, 90%, 1);--pwa-tone-26:hsla(141, 46%, 78%, 1);--pwa-tone-27:hsla(133, 10%, 79%, 1);--pwa-tone-28:hsla(0, 0%, 29%, 0.2);--pwa-tone-29:hsla(0, 0%, 84%, 0.93);--pwa-tone-30:hsla(0, 0%, 8%, 0.12);--pwa-tone-31:hsla(0, 0%, 71%, 1);--pwa-tone-32:hsla(0, 0%, 80%, 1);--pwa-tone-33:hsla(0, 0%, 8%, 1);--pwa-tone-34:hsla(0, 0%, 94%, 1);--pwa-tone-35:hsla(0, 100%, 40%, 1);--pwa-tone-36:hsla(36, 100%, 51%, 1);--pwa-tone-37:hsla(0, 0%, 77%, 1);--pwa-tone-38:hsla(0, 0%, 8%, 0.055);--pwa-tone-39:hsla(0, 0%, 11%, 1);--pwa-tone-40:hsla(0, 0%, 8%, 0.18);--pwa-tone-41:hsla(0, 0%, 12%, 1);--pwa-tone-42:hsla(51, 100%, 51%, 0.55);--pwa-tone-43:hsla(51, 100%, 51%, 0.12);--pwa-tone-44:hsla(47, 100%, 27%, 1);--pwa-tone-45:hsla(0, 0%, 8%, 0.075);--pwa-tone-46:hsla(0, 0%, 30%, 1);--pwa-tone-47:hsla(0, 0%, 8%, 1);--pwa-tone-48:hsla(0, 0%, 19%, 1);--pwa-tone-49:hsla(0, 0%, 8%, 0.13);--pwa-tone-50:hsla(0, 0%, 14%, 1);--pwa-tone-51:hsla(122, 39%, 52%, 1);--pwa-tone-52:hsla(0, 100%, 31%, 1);--pwa-tone-53:hsla(0, 0%, 8%, 0.16);--pwa-tone-54:hsla(0, 0%, 8%, 0.11);--pwa-tone-55:hsla(0, 0%, 8%, 0.72);--pwa-tone-56:hsla(0, 0%, 8%, 0.82);--pwa-tone-57:hsla(0, 0%, 48%, 1);--pwa-tone-58:hsla(51, 100%, 51%, 0.6);--pwa-tone-59:hsla(0, 0%, 94%, 0.8);--pwa-tone-60:hsla(226, 64%, 81%, 0.45);--pwa-tone-61:hsla(222, 47%, 47%, 0.55);--pwa-tone-62:hsla(43, 82%, 45%, 0.12);--pwa-tone-63:hsla(43, 82%, 45%, 0.4);--pwa-tone-64:hsla(48, 87%, 26%, 1);--pwa-tone-65:hsla(0, 100%, 40%, 0.12);--pwa-tone-66:hsla(0, 100%, 40%, 0.45);--pwa-tone-67:hsla(0, 100%, 21%, 1);--pwa-tone-68:hsla(0, 0%, 65%, 1);--pwa-tone-69:hsla(0, 0%, 37%, 1)}
+:root{--pwa-ctl-accent:#806000;--pwa-ctl-bg:#fff;--pwa-ctl-ink:#26362e;--pwa-ctl-line:#c6d3ca;--pwa-ctl-on:#fff}
+:root[data-pwa-theme="dark"]{--pwa-ctl-accent:#ffd700;--pwa-ctl-bg:#252820;--pwa-ctl-ink:#e5eee3;--pwa-ctl-line:#5b6757;--pwa-ctl-on:#151f18}
+.pwa-appearance{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px auto;font-size:.85rem;color:var(--pwa-ctl-ink);width:100%}.pwa-appearance>div{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:3px}.pwa-appearance button{font:inherit;cursor:pointer;min-height:44px;padding:8px 12px;border:1px solid var(--pwa-ctl-line);border-radius:9px;background:var(--pwa-ctl-bg);color:var(--pwa-ctl-ink);box-shadow:none}.pwa-appearance button[aria-pressed="true"]{background:var(--pwa-ctl-accent);border-color:var(--pwa-ctl-accent);color:var(--pwa-ctl-on);font-weight:700}.pwa-appearance button:focus-visible{outline:2px solid var(--pwa-ctl-accent);outline-offset:2px}
+:root[data-pwa-theme="light"] .house-btn{color:white}:root[data-pwa-theme="light"] .btn-huf{color:black}
