@@ -1,10 +1,10 @@
-const CACHE_NAME = "wizarcon-v4.4.12";
+const CACHE_NAME = "wizarcon-v4.4.13";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css?v=4.4.6",
-  "./script.js?v=4.4.6",
+  "./script.js?v=4.4.13",
   "./pwa-update.js?v=2",
   "./pwa-dialogs.js?v=1",
   "./manifest.json",
@@ -64,4 +64,4 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Actualizar estos datos en cada publicación.
-self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"4.4.12","notes":"Se unificó la versión visible con la actualización y se incorporaron controles automáticos de publicación."});});
+self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"4.4.13","notes":"Ahora podés exportar una copia local de los puntajes, actividades y copas archivadas. La exportación no modifica los datos compartidos."});});

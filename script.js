@@ -1146,6 +1146,11 @@ function formatHistoryDate(registro) {
 
 let db = createDefaultState();
 let copaRef = null;
+let backupDataReady = false;
+function enableCupBackup(){backupDataReady=true;document.getElementById("export-cup-backup").disabled=false;}
+document.getElementById("export-cup-backup").addEventListener("click",()=>{
+ const status=document.getElementById("cup-backup-feedback");if(!backupDataReady){status.textContent="Todavía no se recuperaron datos de la Copa.";return;}
+ try{const backup={format:"wizarcon-copa-backup",version:1,exportedAt:new Date().toISOString(),syncStatus:hasPendingLocalChanges?"pending":isFirebaseConnected&&hasFirebaseConnectionState?"connected":"local",state:normalizeState(db)};const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="WizarCon-copa-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent=hasPendingLocalChanges?"Archivo preparado con cambios locales pendientes.":"Archivo de la Copa preparado."; }catch(e){status.textContent="No se pudo preparar la copia.";} });
 let hasPendingLocalChanges = false;
 let isSyncingPendingChanges = false;
 let isFirebaseConnected = navigator.onLine;
@@ -1648,6 +1653,7 @@ window.addEventListener("hashchange", mostrarVistaDesdeUrl);
 mostrarVistaDesdeUrl();
 
 if (restoreLocalState()) {
+    enableCupBackup();
     renderizarUI();
     hideLoadingOverlay();
     updateSyncStatus();
@@ -1682,6 +1688,7 @@ try {
             }
 
             db = normalizeState(data);
+            enableCupBackup();
 
             if (data === null) {
                 void guardarCambios();
