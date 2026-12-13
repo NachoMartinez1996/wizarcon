@@ -1,11 +1,11 @@
-const CACHE_NAME = "wizarcon-v4.4.14";
+const CACHE_NAME = "wizarcon-v4.4.15";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
 const ASSETS = [
   "./",
   "./index.html","./pwa-contact.js?v=1",
   "./style.css?v=4.4.6",
-  "./script.js?v=4.4.14",
-  "./pwa-update.js?v=2",
+  "./script.js?v=4.4.15",
+  "./pwa-update.js?v=4",
   "./pwa-dialogs.js?v=1",
   "./manifest.json",
   "./Favicon/favicon.ico",
@@ -26,7 +26,7 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE_NAME).then(async (cache) => {
       await cache.addAll(ASSETS.map(path => new Request(new URL(path, self.registration.scope), {cache: "reload"})));
       const html = await cache.match(new URL("index.html", self.registration.scope));
-      if (!html || !(await html.text()).includes("Versión 4.4.10")) throw new Error("La publicación aún no contiene la versión esperada");
+      if (!html || !(await html.text()).includes("Versión " + CACHE_NAME.slice("wizarcon-v".length))) throw new Error("La publicación aún no contiene la versión esperada");
     }).then(async () => { const existing = await caches.keys(); if (existing.includes('wizarcon-v4.4.1.')) await self.skipWaiting(); }),
   );
 });
@@ -64,4 +64,4 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Actualizar estos datos en cada publicación.
-self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"4.4.14","notes":"Agregamos Contacto y sugerencias para enviar ideas, consultas o informes de errores con el nombre y la versión de la aplicación."});});
+self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"4.4.15","notes":"Podés recuperar una copia local independiente. La sincronización comprueba si la Copa cambió antes de guardar."});});
