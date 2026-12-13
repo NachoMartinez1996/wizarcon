@@ -1,4 +1,4 @@
-const CACHE_NAME = "wizarcon-v4.4.10";
+const CACHE_NAME = "wizarcon-v4.4.11";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
 const ASSETS = [
   "./",
@@ -62,3 +62,6 @@ self.addEventListener("fetch", (event) => {
     }
   })());
 });
+
+// Actualizar estos datos en cada publicación.
+self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"4.4.11","notes":"Ahora podés consultar qué trae una actualización antes de decidir si instalarla o dejarla para más tarde."});});
