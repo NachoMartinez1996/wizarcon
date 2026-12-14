@@ -1,11 +1,11 @@
-const CACHE_NAME = "wizarcon-v4.4.14";
+const CACHE_NAME = "wizarcon-v4.4.15";
 const FIREBASE_CDN_PREFIX = "https://www.gstatic.com/firebasejs/10.7.1/";
-const ASSETS = [
+const ASSETS = ["./pwa-latest.js?v=1",
   "./",
   "./index.html","./pwa-contact.js?v=1",
   "./style.css?v=4.4.6",
-  "./script.js?v=4.4.14",
-  "./pwa-update.js?v=2",
+  "./script.js?v=4.4.15",
+  "./pwa-update.js?v=4",
   "./pwa-dialogs.js?v=1",
   "./manifest.json",
   "./Favicon/favicon.ico",
@@ -41,7 +41,7 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-self.addEventListener("fetch", (event) => {
+self.addEventListener("fetch", (event) => {if(new URL(event.request.url).pathname===new URL("pwa-release.json",self.registration.scope).pathname)return;
   const request = event.request;
   if (request.method !== "GET" || !shouldCache(request)) return;
   if (new URL(request.url).origin === self.location.origin && !request.url.startsWith(self.registration.scope)) return;
@@ -64,4 +64,4 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Actualizar estos datos en cada publicación.
-self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"4.4.14","notes":"Agregamos Contacto y sugerencias para enviar ideas, consultas o informes de errores con el nombre y la versión de la aplicación."});});
+self.addEventListener('message',event=>{if(event.data?.type==='PWA_GET_RELEASE_NOTES'&&event.ports[0])event.ports[0].postMessage({"type":"PWA_RELEASE_NOTES","version":"4.4.15","notes":"La búsqueda comprueba la última publicación, permite saltar versiones intermedias y muestra las novedades acumuladas disponibles antes de instalar. Se conservan los datos.","history":[["4.4.14","Agregamos Contacto y sugerencias para enviar ideas, consultas o informes de errores con el nombre y la versión de la aplicación."],["4.4.15","La búsqueda comprueba la última publicación, permite saltar versiones intermedias y muestra las novedades acumuladas disponibles antes de instalar. Se conservan los datos."]]});});
