@@ -28,5 +28,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "description": "Gestioná la Copa de las Casas de WizarCon: puntos por actividad, posiciones en vivo e historial de copas."
 }
