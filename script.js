@@ -477,8 +477,8 @@ function getCurrentShareCardData() {
         : leaderInfo.winner ? `Lidera ${leaderInfo.winner}` : "Empate en el primer puesto";
 
     return {
-        title: `Copa ${getNextCupNumber()} de las Casas`,
-        subtitle: `WizarCon • ${getShareDateLabel()}`,
+        title: "Copa de las Casas",
+        subtitle: `WizarCon • Copa ${getNextCupNumber()} • ${getShareDateLabel()}`,
         badge: "Resultados parciales",
         status,
         detail: null,
@@ -587,7 +587,7 @@ function drawShareCardCanvas(cardData) {
     ctx.textAlign = "left";
 
     ctx.fillStyle = "#ffffff";
-    drawFittedText(ctx, cardData.title, 132, 278, 816, 72, 850);
+    drawFittedText(ctx, cardData.title, 132, 278, 816, 72, 800);
     ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
     ctx.font = "500 30px Segoe UI, Arial, sans-serif";
     ctx.fillText(cardData.subtitle, 132, 328);
@@ -624,12 +624,12 @@ function drawShareCardCanvas(cardData) {
         ctx.fillText(`#${rank}`, 164, y + 63);
 
         ctx.fillStyle = "#ffffff";
-        ctx.font = "750 34px Segoe UI Emoji, Segoe UI, Arial, sans-serif";
+        ctx.font = "700 34px Segoe UI Emoji, Segoe UI, Arial, sans-serif";
         ctx.fillText(`${HOUSE_ICONS[row.casa]} ${row.casa}`, 236, y + 63);
 
         ctx.textAlign = "right";
         ctx.fillStyle = theme.secondary;
-        ctx.font = "850 38px Segoe UI, Arial, sans-serif";
+        ctx.font = "800 38px Segoe UI, Arial, sans-serif";
         ctx.fillText(cardData.hasScores ? `${score} pts` : "Ganador", 916, y + 63);
         ctx.textAlign = "left";
 
@@ -687,7 +687,7 @@ function drawHistoryShareCardCanvas(cardData) {
     ctx.font = "700 28px Segoe UI, Arial, sans-serif";
     ctx.fillText("Copas finalizadas", width - 108, 124);
     ctx.textAlign = "left";
-    drawFittedText(ctx, cardData.title, 108, 210, width - 216, 72, 850);
+    drawFittedText(ctx, cardData.title, 108, 210, width - 216, 72, 800);
     ctx.fillStyle = "#d8dee9";
     ctx.font = "500 30px Segoe UI, Arial, sans-serif";
     const range = cups.length ? `${cups[0].anio} – ${cups.at(-1).anio}` : "Sin registros";
