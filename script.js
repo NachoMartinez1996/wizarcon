@@ -45,7 +45,6 @@ const SHARE_CARD_SIZE = {
     height: 1350,
 };
 const CURRENT_CUP_SUMMARY = "La Copa sigue en juego: cada punto cuenta.";
-const PARTIAL_CARD_STATUS = "Cada casa puede cambiar la historia";
 const HOGWARTS_MOTTO_ES = "Nunca le hagas cosquillas a un dragón dormido.";
 const DEFAULT_CUP_HISTORY = [
     { copa: 1, anio: "2012", ganador: "Slytherin" },
@@ -473,22 +472,23 @@ function getCurrentShareCardData() {
     const rows = getScoreRowsFromMap(scores);
     const leaderInfo = getLeaderInfo(scores);
     const themeHouse = leaderInfo.winner ?? getThemeHouse() ?? rows[0]?.casa ?? HOUSE_ORDER[0];
-    const status = leaderInfo.hasPoints
-        ? PARTIAL_CARD_STATUS
-        : "Copa sin puntos cargados";
+    const status = !leaderInfo.hasPoints
+        ? "Copa sin puntos cargados"
+        : leaderInfo.winner ? `Lidera ${leaderInfo.winner}` : "Empate en el primer puesto";
 
     return {
-        title: "Copa de las Casas",
+        title: `Copa ${getNextCupNumber()} de las Casas`,
         subtitle: `WizarCon • ${getShareDateLabel()}`,
         badge: "Resultados parciales",
         status,
         detail: null,
         featureLine: HOGWARTS_MOTTO_ES,
+        partial: true,
         themeHouse,
         rows,
         hasScores: true,
-        fileName: `wizarcon-resultados-parciales-${getShareDateLabel().replace(/\//g, "-")}.png`,
-        shareText: "Resultados parciales de la Copa de las Casas WizarCon.",
+        fileName: `wizarcon-copa-${getNextCupNumber()}-resultados-parciales-${getShareDateLabel().replace(/\//g, "-")}.png`,
+        shareText: `Resultados parciales de la Copa ${getNextCupNumber()} de WizarCon.`,
     };
 }
 
@@ -549,6 +549,7 @@ function drawFittedText(ctx, text, x, y, maxWidth, fontSize, weight = 700) {
 
 function drawShareCardCanvas(cardData) {
     const canvas = document.createElement("canvas");
+    if (cardData.kind === "history") return drawHistoryShareCardCanvas(cardData);
     canvas.width = SHARE_CARD_SIZE.width;
     canvas.height = SHARE_CARD_SIZE.height;
 
@@ -594,7 +595,7 @@ function drawShareCardCanvas(cardData) {
     fillRoundedRect(ctx, 132, 386, 816, 156, 22, "rgba(255, 255, 255, 0.08)");
     ctx.fillStyle = theme.secondary;
     ctx.font = "800 38px Segoe UI, Arial, sans-serif";
-    ctx.fillText(cardData.status, 164, 452);
+    drawFittedText(ctx, cardData.status, 164, 452, 752, 38, 800);
     ctx.fillStyle = "#ffffff";
     if (cardData.featureLine) {
         drawFittedText(ctx, cardData.featureLine, 164, 512, 752, 36, 700);
@@ -605,8 +606,7 @@ function drawShareCardCanvas(cardData) {
     if (cardData.detail) {
         ctx.textAlign = "right";
         ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
-        ctx.font = "600 28px Segoe UI, Arial, sans-serif";
-        ctx.fillText(cardData.detail, 916, 512);
+        drawFittedText(ctx, cardData.detail, 916, 512, 335, 28, 600);
         ctx.textAlign = "left";
     }
 
@@ -620,7 +620,8 @@ function drawShareCardCanvas(cardData) {
         fillRoundedRect(ctx, 132, y, 816, 104, 18, "rgba(0, 0, 0, 0.24)");
         ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
         ctx.font = "800 30px Segoe UI, Arial, sans-serif";
-        ctx.fillText(`#${index + 1}`, 164, y + 63);
+        const rank = cardData.partial ? cardData.rows.findIndex(other => other.puntos === row.puntos) + 1 : index + 1;
+        ctx.fillText(`#${rank}`, 164, y + 63);
 
         ctx.fillStyle = "#ffffff";
         ctx.font = "750 34px Segoe UI Emoji, Segoe UI, Arial, sans-serif";
@@ -648,6 +649,105 @@ function drawShareCardCanvas(cardData) {
     return canvas;
 }
 
+function getHistoryShareCardData(copas = getOrderedCups()) {
+    const stats = getCupStats(copas);
+    return {
+        kind: "history",
+        title: "Historial de Copas",
+        stats,
+        fileName: "wizarcon-historial-de-copas.png",
+        shareText: `Historial de la Copa de las Casas WizarCon: ${formatCupCount(stats.orderedCups.length)} finalizadas.`,
+    };
+}
+
+function drawHistoryShareCardCanvas(cardData) {
+    const { stats } = cardData;
+    const cups = stats.orderedCups;
+    const columns = Math.max(1, Math.ceil(cups.length / 30));
+    const rowsPerColumn = Math.ceil(cups.length / columns);
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080 * columns;
+    canvas.height = 696 + Math.max(1, rowsPerColumn) * 76;
+    const ctx = canvas.getContext("2d");
+    const gold = "#ebc76c";
+    const width = canvas.width;
+    const height = canvas.height;
+    const bg = ctx.createLinearGradient(0, 0, width, height);
+    bg.addColorStop(0, "#10162c");
+    bg.addColorStop(.55, "#36314b");
+    bg.addColorStop(1, "#644927");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+    fillRoundedRect(ctx, 58, 58, width - 116, height - 116, 34, "#161822");
+    ctx.fillStyle = gold;
+    ctx.font = "800 34px Segoe UI, Arial, sans-serif";
+    ctx.fillText("WizarCon", 108, 124);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 28px Segoe UI, Arial, sans-serif";
+    ctx.fillText("Copas finalizadas", width - 108, 124);
+    ctx.textAlign = "left";
+    drawFittedText(ctx, cardData.title, 108, 210, width - 216, 72, 850);
+    ctx.fillStyle = "#d8dee9";
+    ctx.font = "500 30px Segoe UI, Arial, sans-serif";
+    const range = cups.length ? `${cups[0].anio} – ${cups.at(-1).anio}` : "Sin registros";
+    ctx.fillText(`${formatCupCount(cups.length)} • ${range}`, 108, 258);
+
+    // Counts and streaks come from exactly the same archived data as the on-screen history.
+    const statsWidth = (width - 216 - 36) / 2;
+    HOUSE_ORDER.forEach((house, index) => {
+        const x = 108 + (index % 2) * (statsWidth + 36);
+        const y = 292 + Math.floor(index / 2) * 78;
+        fillRoundedRect(ctx, x, y, statsWidth, 66, 16, "#272a38");
+        fillRoundedRect(ctx, x, y, 10, 66, 5, SHARE_CARD_THEMES[house].secondary);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 32px Segoe UI Emoji, Segoe UI, Arial, sans-serif";
+        ctx.fillText(`${HOUSE_ICONS[house]} ${house}`, x + 26, y + 43);
+        ctx.textAlign = "right";
+        ctx.fillStyle = gold;
+        ctx.font = "800 30px Segoe UI, Arial, sans-serif";
+        ctx.fillText(String(stats.winsByHouse[house]), x + statsWidth - 22, y + 43);
+        ctx.textAlign = "left";
+    });
+    ctx.fillStyle = "#e5e7ef";
+    const bestHouses = [...new Set(stats.bestStreaks.map(streak => streak.casa))];
+    drawFittedText(ctx, cups.length ? `Mejor racha: ${bestHouses.join(" / ")} · ${formatCupCount(stats.bestStreakCount)}` : "Sin rachas registradas", 108, 480, width - 216, 30, 600);
+    if (stats.activeStreak) {
+        drawFittedText(ctx, `Racha vigente: ${stats.activeStreak.casa} · ${formatCupCount(stats.activeStreak.count)}`, 108, 516, width - 216, 30, 600);
+    }
+
+    const gap = 36;
+    const columnWidth = (width - 216 - gap * (columns - 1)) / columns;
+    for (let column = 0; column < columns; column += 1) {
+        const x = 108 + column * (columnWidth + gap);
+        ctx.fillStyle = gold;
+        ctx.font = "700 26px Segoe UI, Arial, sans-serif";
+        ctx.fillText("COPA", x + 16, 571);
+        ctx.fillText("AÑO", x + 158, 571);
+        ctx.fillText("GANADOR", x + 422, 571);
+    }
+    cups.forEach((cup, index) => {
+        const column = Math.floor(index / rowsPerColumn);
+        const x = 108 + column * (columnWidth + gap);
+        const y = 592 + (index % rowsPerColumn) * 76;
+        fillRoundedRect(ctx, x, y, columnWidth, 66, 14, "#272a38");
+        const houseTheme = getCardTheme(cup.ganador);
+        fillRoundedRect(ctx, x, y, 8, 66, 4, houseTheme.secondary);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 32px Segoe UI, Arial, sans-serif";
+        ctx.fillText(`#${cup.copa}`, x + 16, y + 43);
+        drawFittedText(ctx, cup.anio, x + 158, y + 43, 244, 32, 600);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 32px Segoe UI Emoji, Segoe UI, Arial, sans-serif";
+        ctx.fillText(`${HOUSE_ICONS[cup.ganador]} ${cup.ganador}`, x + 422, y + 43);
+    });
+    const footerY = 592 + Math.max(1, rowsPerColumn) * 76;
+    ctx.fillStyle = "#d8dee9";
+    ctx.font = "500 22px Segoe UI, Arial, sans-serif";
+    ctx.fillText("Historial archivado · La Copa actual no se incluye", 108, footerY + 25);
+    return canvas;
+}
+
 function canvasToPngBlob(canvas) {
     return new Promise((resolve, reject) => {
         canvas.toBlob((blob) => {
@@ -670,7 +770,7 @@ function downloadBlob(blob, fileName) {
     document.body.append(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 async function createShareCardBlob(cardData) {
@@ -678,14 +778,24 @@ async function createShareCardBlob(cardData) {
     return canvasToPngBlob(canvas);
 }
 
+// Convert synchronously for sharing so the original button gesture is still active
+// on browsers that require transient user activation for sharing files.
+function canvasToShareBlob(canvas) {
+    const data = canvas.toDataURL("image/png");
+    const encoded = data.split(",")[1];
+    if (!encoded) throw new Error("No se pudo generar la imagen.");
+    const binary = atob(encoded);
+    const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+    return new Blob([bytes], { type: "image/png" });
+}
+
 async function shareCard(cardData) {
+    let blob;
     try {
-        const blob = await createShareCardBlob(cardData);
-
-        if (typeof File === "function") {
+        blob = canvasToShareBlob(drawShareCardCanvas(cardData));
+        if (typeof File === "function" && typeof navigator.share === "function") {
             const file = new File([blob], cardData.fileName, { type: "image/png" });
-
-            if (typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
+            if (navigator.canShare?.({ files: [file] })) {
                 await navigator.share({
                     files: [file],
                     title: cardData.title,
@@ -699,11 +809,14 @@ async function shareCard(cardData) {
         downloadBlob(blob, cardData.fileName);
         showStatus("Este navegador no permite compartir la imagen; descargué el PNG.", "warning");
     } catch (error) {
-        if (error?.name === "AbortError") {
-            return;
-        }
+        if (error?.name === "AbortError") return;
 
         console.error("No se pudo compartir la tarjeta.", error);
+        if (blob && (error?.name === "NotAllowedError" || error?.name === "NotSupportedError")) {
+            downloadBlob(blob, cardData.fileName);
+            showStatus("No se pudo abrir el menú de compartir; descargué el PNG.", "warning");
+            return;
+        }
         showStatus("No se pudo compartir la tarjeta. Probá descargar el PNG.", "error");
     }
 }
@@ -1443,6 +1556,24 @@ window.compartirTarjetaActual = async () => {
 
 window.descargarTarjetaActual = async () => {
     await downloadShareCard(getCurrentShareCardData());
+};
+
+window.compartirTarjetaHistorial = async () => {
+    const card = getHistoryShareCardData();
+    if (!card.stats.orderedCups.length) {
+        showStatus("No hay copas finalizadas para compartir.", "warning");
+        return;
+    }
+    await shareCard(card);
+};
+
+window.descargarTarjetaHistorial = async () => {
+    const card = getHistoryShareCardData();
+    if (!card.stats.orderedCups.length) {
+        showStatus("No hay copas finalizadas para descargar.", "warning");
+        return;
+    }
+    await downloadShareCard(card);
 };
 
 window.compartirTarjetaCopa = async (cupNumber) => {
