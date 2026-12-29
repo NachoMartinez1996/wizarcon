@@ -188,9 +188,23 @@ def test(browser):
     reader(page)
     score(page,72)
     assert page.evaluate("writes.length")==4
-    assert not errors,errors
-    page.evaluate("remote(null)")
+    page.evaluate("window.confirmed = window.cup; remote(null)")
     assert page.evaluate("writes.length")==4
+    page.evaluate("remote(window.confirmed)")
+    # No login is needed when reopening the previously confirmed copy offline.
+    page.route("**/firebase-*.js", lambda r: r.abort())
+    page.reload()
+    expect(page.locator("#loading-overlay")).to_be_hidden()
+    reader(page)
+    score(page,72)
+    assert page.evaluate("typeof window.account === 'undefined'")
+    # With no local or remote results, don't offer a fabricated zero-score card.
+    page.evaluate("localStorage.removeItem('wizarcon_copa_last_synced_state')")
+    page.reload()
+    expect(page.locator("#loading-overlay")).to_be_hidden()
+    expect(page.locator("#vista-copa")).to_be_hidden()
+    expect(page.locator("#status-banner")).to_contain_text("Firebase")
+    assert not errors,errors
     ctx.close()
 
 try:

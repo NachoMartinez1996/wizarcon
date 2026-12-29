@@ -1343,6 +1343,10 @@ function renderAccess() {
 }
 
 function renderCurrentState() {
+    // Sin una lectura ni una copia guardada no hay resultados para compartir.
+    for (const view of [vistaCopaEl, vistaHistorialCopasEl, vistaCeremoniaEl]) {
+        view.hidden = !published;
+    }
     db = normalizeState(canEdit() && draft ? draft.state : published);
     renderAccess();
     renderizarUI();
@@ -1382,9 +1386,12 @@ function exportCopy(state, syncStatus, status) {
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        status.textContent = syncStatus === "pending" ? "Copia de los cambios pendientes preparada." : "Archivo de la Copa preparado.";
+        const message = syncStatus === "pending" ? "Copia de los cambios pendientes preparada." : "Archivo de la Copa preparado.";
+        if (status === statusBannerEl) showStatus(message);
+        else status.textContent = message;
     } catch {
-        status.textContent = "No se pudo preparar la copia.";
+        if (status === statusBannerEl) showStatus("No se pudo preparar la copia.", "error");
+        else status.textContent = "No se pudo preparar la copia.";
     }
 }
 
