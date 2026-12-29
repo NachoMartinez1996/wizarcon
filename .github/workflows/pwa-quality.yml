@@ -34,5 +34,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Probar reglas en emuladores locales
-        run: npx --yes firebase-tools@14 emulators:exec --only auth,database --project demo-wizarcon "python3 tests/database-rules.py"
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Probar permisos y sesión en emuladores locales
+        run: npx --yes firebase-tools@14 emulators:exec --only auth,database --project demo-wizarcon "python3 tests/database-rules.py && python3 tests/editor-integration.py"

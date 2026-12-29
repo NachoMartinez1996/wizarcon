@@ -41,6 +41,11 @@ dialog.addEventListener("close", () => {
     if (!submit.disabled) feedback.textContent = "";
 });
 
+cancel.addEventListener("click", () => {
+    dialog.dispatchEvent(new Event("cancel"));
+    dialog.close();
+});
+
 export async function setupEditor(app, watchPermission, onChange, notify) {
     let auth;
     let sdk;
@@ -106,15 +111,12 @@ export async function setupEditor(app, watchPermission, onChange, notify) {
 
     leave.addEventListener("click", () => void signOut());
     dialog.addEventListener("cancel", () => {
-        if (submit.disabled) {
-            cancelled = true;
-            lock();
-            if (!signingIn && auth?.currentUser) void signOut();
+        if (!auth || !submit.disabled) return;
+        cancelled = true;
+        if (!signingIn) {
+            setBusy(false, "");
+            if (auth.currentUser) void signOut();
         }
-    });
-    cancel.addEventListener("click", () => {
-        dialog.dispatchEvent(new Event("cancel"));
-        dialog.close();
     });
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -145,13 +147,14 @@ export async function setupEditor(app, watchPermission, onChange, notify) {
     try {
         sdk = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js");
         auth = sdk.getAuth(app);
+        setBusy(false, "");
         sdk.onAuthStateChanged(auth, observeUser, () => {
             lock();
             setBusy(false, "No se pudo verificar la sesión. Volvé a abrir la aplicación.");
         });
     } catch {
         auth = null;
-        setBusy(false, "No se pudo cargar el acceso de edición. Volvé a abrir la aplicación con internet.");
+        setBusy(true, "No se pudo cargar el acceso de edición. Volvé a abrir la aplicación con internet.");
     }
     return signOut;
 }

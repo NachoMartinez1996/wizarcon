@@ -78,22 +78,28 @@
             <label for="editor-password">Contraseña</label>
             <input id="editor-password" type="password" autocomplete="current-password" required>
             <label class="remember-editor"><input id="remember-editor" type="checkbox"> Mantener la sesión en este dispositivo</label>
-            <p id="editor-feedback" role="status" aria-live="polite"></p>
+            <p id="editor-feedback" role="status" aria-live="polite">Conectando con Firebase…</p>
             <div class="editor-actions">
                 <button id="editor-cancel" type="button">Cancelar</button>
-                <button id="editor-submit" type="submit">Entrar</button>
+                <button id="editor-submit" type="submit" disabled>Entrar</button>
             </div>
         </form>
     </dialog>
     <aside id="draft-warning" class="draft-warning" hidden>
-        <p role="alert">La Copa cambió en otro dispositivo. Estás viendo los resultados publicados. Descargá tus cambios pendientes para revisarlos antes de volver a editar.</p>
+        <p role="alert">Quedaron cambios sin publicar. Estás viendo los resultados compartidos. Descargá los pendientes y revisalos antes de descartarlos para volver a editar.</p>
         <button id="export-draft" type="button">Descargar pendientes</button>
         <button id="discard-draft" type="button">Descartar pendientes</button>
     </aside>
-    <details data-editor-only hidden class="cup-backup"><summary style="cursor:pointer">Copia de seguridad de la Copa</summary><p>Descargá los puntajes, actividades y copas archivadas que están disponibles en este dispositivo. El archivo no modifica los datos compartidos ni reemplaza la sincronización.</p><button type="button" id="export-cup-backup" disabled>Exportar copia JSON</button><div id="legacy-backup" hidden>
-        <p>Hay cambios locales de una versión anterior. Podés descargarlos para revisarlos. No se publicarán automáticamente.</p>
-        <button type="button" id="export-legacy">Descargar copia anterior</button>
-    </div><p id="cup-backup-feedback" role="status" aria-live="polite"></p></details>
+    <details data-editor-only hidden class="cup-backup">
+        <summary>Copia de seguridad de la Copa</summary>
+        <p>Descargá los puntajes, actividades y copas archivadas que están disponibles en este dispositivo. El archivo no modifica los datos compartidos ni reemplaza la sincronización.</p>
+        <button type="button" id="export-cup-backup" disabled>Exportar copia JSON</button>
+        <div id="legacy-backup" hidden>
+            <p>Hay cambios locales de una versión anterior. Podés descargarlos para revisarlos. No se publicarán automáticamente.</p>
+            <button type="button" id="export-legacy">Descargar copia anterior</button>
+        </div>
+        <p id="cup-backup-feedback" role="status" aria-live="polite"></p>
+    </details>
 
     <main id="vista-copa" class="app-view">
     <div class="card" data-editor-only hidden>

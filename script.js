@@ -1928,7 +1928,9 @@ async function connectCup() {
         clearTimeout(loadingTimer);
         hideLoadingOverlay();
         setEditor(null);
-        showStatus("No se pudo conectar con Firebase. Volvé a abrir la app con internet.", "error");
+        const message = "No se pudo conectar con Firebase. Volvé a abrir la app con internet.";
+        document.getElementById("editor-feedback").textContent = message;
+        showStatus(message, "error");
     }
 }
 
