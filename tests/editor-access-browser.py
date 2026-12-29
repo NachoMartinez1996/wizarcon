@@ -21,7 +21,7 @@ STATE = {
 }
 SECRET = secrets.token_urlsafe(16)
 AUTH = """
-const auth = {currentUser:null};
+const auth = {currentUser:null, authStateReady:async()=>{}};
 export const getAuth = () => auth;
 export const browserSessionPersistence = "session", browserLocalPersistence = "local";
 export const setPersistence = async (_,p) => window.persistence = p;

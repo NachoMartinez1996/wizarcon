@@ -1,4 +1,4 @@
-import { setupEditor } from "./editor-access.js?v=4.5.0";
+import { initializeEditor, setupEditor } from "./editor-access.js?v=4.5.0";
 
 let runTransaction;
 
@@ -1894,6 +1894,7 @@ async function connectCup() {
         const { getDatabase, onValue, ref } = database;
         runTransaction = database.runTransaction;
         const app = initializeApp(firebaseConfig);
+        const session = await initializeEditor(app);
         const cloud = getDatabase(app);
         copaRef = ref(cloud, "wizarcon_copa");
 
@@ -1922,8 +1923,10 @@ async function connectCup() {
             showStatus("No se pudo leer la Copa en Firebase. La edición está bloqueada.", "error");
         });
 
-        endSession = await setupEditor(app, (uid, onValueChanged, onError) =>
-            onValue(ref(cloud, "wizarcon_editores/" + uid), onValueChanged, onError), setEditor, showStatus);
+        if (session) {
+            endSession = setupEditor(session, (uid, onValueChanged, onError) =>
+                onValue(ref(cloud, "wizarcon_editores/" + uid), onValueChanged, onError), setEditor, showStatus);
+        }
     } catch {
         clearTimeout(loadingTimer);
         hideLoadingOverlay();

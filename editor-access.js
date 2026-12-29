@@ -46,9 +46,21 @@ cancel.addEventListener("click", () => {
     dialog.close();
 });
 
-export async function setupEditor(app, watchPermission, onChange, notify) {
-    let auth;
-    let sdk;
+// El cliente de la base debe recibir la identidad restaurada desde su
+// primera conexión. Si falla el módulo, los resultados siguen siendo públicos.
+export async function initializeEditor(app) {
+    try {
+        const sdk = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js");
+        const auth = sdk.getAuth(app);
+        await auth.authStateReady();
+        return { sdk, auth };
+    } catch {
+        setBusy(true, "No se pudo cargar el acceso de edición. Volvé a abrir la aplicación con internet.");
+        return null;
+    }
+}
+
+export function setupEditor({ sdk, auth }, watchPermission, onChange, notify) {
     let stopWatching;
     let generation = 0;
     let signingIn = false;
@@ -143,18 +155,10 @@ export async function setupEditor(app, watchPermission, onChange, notify) {
         }
     });
 
-    // La lectura funciona aunque el módulo de autenticación no esté disponible.
-    try {
-        sdk = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js");
-        auth = sdk.getAuth(app);
-        setBusy(false, "");
-        sdk.onAuthStateChanged(auth, observeUser, () => {
-            lock();
-            setBusy(false, "No se pudo verificar la sesión. Volvé a abrir la aplicación.");
-        });
-    } catch {
-        auth = null;
-        setBusy(true, "No se pudo cargar el acceso de edición. Volvé a abrir la aplicación con internet.");
-    }
+    setBusy(false, "");
+    sdk.onAuthStateChanged(auth, observeUser, () => {
+        lock();
+        setBusy(false, "No se pudo verificar la sesión. Volvé a abrir la aplicación.");
+    });
     return signOut;
 }

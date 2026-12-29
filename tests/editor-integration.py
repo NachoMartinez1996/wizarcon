@@ -71,7 +71,12 @@ def test(browser):
     page.wait_for_function("!Object.keys(localStorage).some(k => k.startsWith('wizarcon_copa_pending_state:'))")
     assert db("wizarcon_copa/puntosEvento/Ravenclaw")==33
     page.reload()
-    expect(label).to_have_text("Modo edición", timeout=12000)
+    try:
+        expect(label).to_have_text("Modo edición", timeout=12000)
+    except AssertionError:
+        print("Status:", page.locator("#status-banner").text_content(), page.locator("#editor-feedback").text_content())
+        print("Login form available:", page.locator("#open-editor").is_visible())
+        raise
     expect(points).to_have_text("33")
     db(role, "DELETE", admin=True)
     expect(label).to_have_text("Solo lectura")
