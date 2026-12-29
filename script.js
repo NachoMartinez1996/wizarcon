@@ -1,5 +1,6 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getDatabase, onValue, ref, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { setupEditor } from "./editor-access.js?v=4.5.0";
+
+let runTransaction;
 
 const HOUSE_ORDER = ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"];
 const HOUSE_ICONS = {
@@ -1259,160 +1260,241 @@ function formatHistoryDate(registro) {
 
 let db = createDefaultState();
 let copaRef = null;
-let backupDataReady = false;
-function enableCupBackup(){backupDataReady=true;document.getElementById("export-cup-backup").disabled=false;}
-document.getElementById("export-cup-backup").addEventListener("click",()=>{
- const status=document.getElementById("cup-backup-feedback");if(!backupDataReady){status.textContent="Todavía no se recuperaron datos de la Copa.";return;}
- try{const backup={format:"wizarcon-copa-backup",version:1,exportedAt:new Date().toISOString(),syncStatus:hasPendingLocalChanges?"pending":isFirebaseConnected&&hasFirebaseConnectionState?"connected":"local",state:normalizeState(db)};const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="WizarCon-copa-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent=hasPendingLocalChanges?"Archivo preparado con cambios locales pendientes.":"Archivo de la Copa preparado."; }catch(e){status.textContent="No se pudo preparar la copia.";} });
-let hasPendingLocalChanges = false;
-let isSyncingPendingChanges = false;
-let isFirebaseConnected = navigator.onLine;
-let hasFirebaseConnectionState = false;
+let editor = null;
+let endSession;
+let draft = null;
+let sending = null;
+let connected = false;
+let receivedCup = false;
+let published = readState(LAST_SYNCED_STATE_KEY);
 let selectedCupNumber = null;
 let ceremonyCupNumber = null;
 
-function readLocalState(storageKey) {
+const roleLabel = document.getElementById("access-label");
+const conflictPanel = document.getElementById("draft-warning");
+const backupStatus = document.getElementById("cup-backup-feedback");
+const exportBackup = document.getElementById("export-cup-backup");
+
+function readRecord(key) {
     try {
-        const rawState = localStorage.getItem(storageKey);
-        if (!rawState) {
-            return null;
-        }
-
-        const parsedState = JSON.parse(rawState);
-        const state = parsedState?.state ?? parsedState;
-        const hasKnownStateShape = state && typeof state === "object" && [
-            "bases",
-            "puntosEvento",
-            "actividades",
-            "historial",
-            "copas",
-        ].some((key) => Object.prototype.hasOwnProperty.call(state, key));
-
-        return hasKnownStateShape ? normalizeState(state) : null;
-    } catch (error) {
-        console.error("No se pudo leer la copia local.", error);
+        return JSON.parse(localStorage.getItem(key));
+    } catch {
         return null;
     }
 }
 
-function writeLocalState(storageKey, state) {
+function knownState(state) {
+    return state && typeof state === "object"
+        && ["bases", "puntosEvento", "actividades", "historial", "copas"].some(key => Object.hasOwn(state, key));
+}
+
+function readState(key) {
+    const record = readRecord(key);
+    const state = record?.state ?? record;
+    return knownState(state) ? normalizeState(state) : null;
+}
+
+function storeRecord(key, record) {
     try {
-        localStorage.setItem(storageKey, JSON.stringify({
-            savedAt: new Date().toISOString(),
-            state,
-        }));
+        localStorage.setItem(key, JSON.stringify({ ...record, savedAt: new Date().toISOString() }));
         return true;
-    } catch (error) {
-        console.error("No se pudo guardar la copia local.", error);
-        showStatus("No se pudo guardar una copia local en este dispositivo.", "error");
+    } catch {
         return false;
     }
 }
 
-function removeLocalState(storageKey) {
-    try {
-        localStorage.removeItem(storageKey);
-    } catch (error) {
-        console.error("No se pudo borrar la copia local.", error);
-    }
+function sameCup(a, b) {
+    // Realtime Database omite las listas vacías en la lectura.
+    const serialize = state => JSON.stringify(normalizeState(state),
+        (_, value) => Array.isArray(value) && !value.length ? undefined : value);
+    return serialize(a) === serialize(b);
 }
 
-function restoreLocalState() {
-    const pendingState = readLocalState(PENDING_STATE_KEY);
-    if (pendingState) {
-        db = pendingState;
-        hasPendingLocalChanges = true;
-        return true;
-    }
+function isEditor(session = editor) {
+    return Boolean(session && session === editor && session.isCurrent() && receivedCup);
+}
 
-    const lastSyncedState = readLocalState(LAST_SYNCED_STATE_KEY);
-    if (lastSyncedState) {
-        db = lastSyncedState;
-        return true;
-    }
+function canEdit() {
+    return isEditor() && !draft?.blocked;
+}
 
+function beginEdit() {
+    if (!canEdit()) return null;
+    return { session: editor, state: JSON.stringify(db) };
+}
+
+function stillEditing(edit) {
+    if (!canEdit() || editor !== edit.session) return false;
+    if (JSON.stringify(db) === edit.state) return true;
+    showStatus("La Copa cambió mientras confirmabas. Revisá los datos y volvé a intentarlo.", "warning");
     return false;
 }
 
-function savePendingLocalChanges() {
-    hasPendingLocalChanges = true;
-    return writeLocalState(PENDING_STATE_KEY, db);
+function renderAccess() {
+    const allowed = isEditor();
+    roleLabel.textContent = allowed ? "Modo edición" : "Solo lectura";
+    roleLabel.classList.toggle("is-editor", allowed);
+    conflictPanel.hidden = !(allowed && draft?.blocked);
+    document.querySelectorAll("[data-editor-only]").forEach(el => {
+        el.hidden = el.classList.contains("cup-backup") ? !allowed : !canEdit();
+    });
+    exportBackup.disabled = !allowed;
+    document.getElementById("legacy-backup").hidden = !allowed || !readState(PENDING_STATE_KEY);
 }
 
-function clearPendingLocalChanges() {
-    removeLocalState(PENDING_STATE_KEY);
-    hasPendingLocalChanges = false;
+function renderCurrentState() {
+    db = normalizeState(canEdit() && draft ? draft.state : published);
+    renderAccess();
+    renderizarUI();
 }
 
-function saveLastSyncedState() {
-    writeLocalState(LAST_SYNCED_STATE_KEY, db);
+function setEditor(uid, isCurrent) {
+    editor = uid ? { uid, isCurrent, key: PENDING_STATE_KEY + ":" + uid } : null;
+    sending = null;
+    draft = null;
+    backupStatus.textContent = "";
+    nuevaActividadEl.value = "";
+    puntosInputEl.value = "10";
+    if (editor) {
+        const saved = readRecord(editor.key);
+        if (knownState(saved?.state) && knownState(saved?.base)) {
+            draft = { base: normalizeState(saved.base), state: normalizeState(saved.state), blocked: Boolean(saved.blocked) };
+        }
+    }
+    renderCurrentState();
+    updateSyncStatus();
+    void syncPendingLocalChanges();
 }
 
-function canSyncWithFirebase() {
-    return Boolean(copaRef && isFirebaseConnected);
+function exportCopy(state, syncStatus, status) {
+    if (!isEditor() || !state) return;
+    try {
+        const backup = {
+            format: "wizarcon-copa-backup", version: 1, exportedAt: new Date().toISOString(),
+            syncStatus, state: normalizeState(state),
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "WizarCon-copa-" + syncStatus + "-" + backup.exportedAt.slice(0, 10) + ".json";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        status.textContent = syncStatus === "pending" ? "Copia de los cambios pendientes preparada." : "Archivo de la Copa preparado.";
+    } catch {
+        status.textContent = "No se pudo preparar la copia.";
+    }
+}
+
+exportBackup.addEventListener("click", () => {
+    const status = draft && !draft.blocked ? "pending" : connected ? "connected" : "local";
+    exportCopy(db, status, backupStatus);
+});
+// Una versión anterior no registraba la identidad de quien editó. Nunca publicar esa copia.
+document.getElementById("export-legacy").addEventListener("click", () => {
+    if (isEditor()) exportCopy(readState(PENDING_STATE_KEY), "pending", backupStatus);
+});
+document.getElementById("export-draft").addEventListener("click", () => {
+    if (draft?.blocked) exportCopy(draft.state, "pending", statusBannerEl);
+});
+document.getElementById("discard-draft").addEventListener("click", async () => {
+    const previous = draft;
+    if (!isEditor() || !previous?.blocked) return;
+    if (!await window.PWADialogs.confirm("¿Descartar los cambios locales pendientes? Los puntos publicados se conservarán.")) return;
+    if (!isEditor() || draft !== previous) return;
+    clearDraft();
+    renderCurrentState();
+    updateSyncStatus();
+});
+
+function clearDraft() {
+    const saved = readRecord(editor.key);
+    if (saved && sameCup(saved.state, draft.state)) {
+        try {
+            localStorage.removeItem(editor.key);
+        } catch {
+            showStatus("No se pudo limpiar la copia local de pendientes.", "warning");
+        }
+    }
+    draft = null;
 }
 
 function updateSyncStatus() {
-    if (hasPendingLocalChanges) {
-        if (isSyncingPendingChanges) {
-            showStatus("Sincronizando cambios pendientes con Firebase...", "info");
-            return;
+    if (draft && canEdit()) {
+        if (draft.unsaved) {
+            showStatus("No hay espacio para guardar los cambios. Mantené abierta la app y descargá una copia.", "error");
+        } else if (connected && sending) {
+            showStatus("Guardando cambios en la Copa…", "info");
+        } else {
+            showStatus("Cambios pendientes en este dispositivo. Se sincronizarán al recuperar la conexión y verificar el permiso.", "warning");
         }
-
-        if (canSyncWithFirebase()) {
-            showStatus("Cambios guardados en este dispositivo. Esperando confirmacion de Firebase...", "warning");
-            return;
-        }
-
-        showStatus("Sin conexion: los cambios quedan guardados en este dispositivo y se sincronizan al volver la senal.", "warning");
-        return;
+    } else if (!connected) {
+        showStatus(published ? "Sin conexión. Estás viendo la última copia guardada." : "Esperando los resultados de la Copa…", "warning");
+    } else {
+        clearStatus();
     }
+}
 
-    if (!navigator.onLine || (hasFirebaseConnectionState && !isFirebaseConnected)) {
-        showStatus("Sin conexion: podes cargar puntos y se guardaran en este dispositivo.", "warning");
-        return;
-    }
-
-    clearStatus();
+function saveDraft() {
+    draft.unsaved = !storeRecord(editor.key, { base: draft.base, state: draft.state, blocked: draft.blocked });
 }
 
 async function syncPendingLocalChanges() {
-    if (!hasPendingLocalChanges || isSyncingPendingChanges || !canSyncWithFirebase()) {
-        updateSyncStatus();
-        return;
-    }
-
-    const pendingState = readLocalState(PENDING_STATE_KEY);
-    if (pendingState) {
-        db = pendingState;
-        renderizarUI();
-    }
-
-    isSyncingPendingChanges = true;
+    if (!canEdit() || !draft || sending || !connected || !copaRef) return false;
+    const session = editor;
+    const pending = draft;
+    sending = pending;
     updateSyncStatus();
-
     try {
-        await set(copaRef, db);
-        clearPendingLocalChanges();
-        saveLastSyncedState();
-    } catch (error) {
-        console.error("No se pudieron sincronizar los cambios pendientes.", error);
-        showStatus("No se pudo sincronizar todavia. Los cambios siguen guardados en este dispositivo.", "error");
-    } finally {
-        isSyncingPendingChanges = false;
+        // La copia confirmada y la de trabajo se mantienen separadas, incluso
+        // cuando llegan varios puntos mientras hay una escritura en curso.
+        const result = await runTransaction(copaRef, current => {
+            if (!isEditor(session) || !sameCup(current, pending.base)) return;
+            return pending.state;
+        }, { applyLocally: false });
+        if (!isEditor(session)) return false;
+        published = normalizeState(result.snapshot.val());
+        storeRecord(LAST_SYNCED_STATE_KEY, { state: published });
+        if (!result.committed && !sameCup(published, pending.state)) {
+            draft.blocked = true;
+            saveDraft();
+            renderCurrentState();
+            showStatus("No se reemplazaron los resultados publicados. Revisá los cambios pendientes.", "warning");
+            return false;
+        }
+        if (pending === draft) {
+            clearDraft();
+        } else {
+            draft.base = published;
+            saveDraft();
+        }
+        sending = null;
         updateSyncStatus();
+        if (draft) return syncPendingLocalChanges();
+        return true;
+    } catch (error) {
+        if (!isEditor(session)) return false;
+        if (/permission.denied/i.test(error.code || error.message)) {
+            draft.blocked = true;
+            saveDraft();
+            await endSession("Firebase rechazó la edición. Volviste al modo de lectura. Tus cambios no se publicaron.");
+        } else {
+            showStatus("No se confirmó el envío de los cambios. Descargá una copia o volvé a abrir la aplicación para reintentar.", "error");
+        }
+        return false;
+    } finally {
+        if (sending === pending) sending = null;
     }
 }
 
 async function guardarCambios() {
-    const savedLocalCopy = savePendingLocalChanges();
-    if (!savedLocalCopy && !canSyncWithFirebase()) {
-        showStatus("No se pudo guardar una copia local. No cierres la app hasta recuperar conexion.", "error");
-        return;
-    }
-
+    if (!canEdit()) return false;
+    draft = { state: normalizeState(db), base: draft?.base ?? published, blocked: false };
+    saveDraft();
     updateSyncStatus();
-    await syncPendingLocalChanges();
+    return syncPendingLocalChanges();
 }
 
 function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryActivity = getSelectedHistoryActivity()) {
@@ -1425,7 +1507,7 @@ function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryA
         .join("");
     selectActividadEl.value = db.actividades.includes(selectedActivity) ? selectedActivity : db.actividades[0];
 
-    listaActividadesEl.innerHTML = db.actividades
+    listaActividadesEl.innerHTML = !canEdit() ? "" : db.actividades
         .map((actividad, index) => `
             <div class="act-item">
                 <span>${escapeHtml(actividad)}</span>
@@ -1481,7 +1563,7 @@ function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryA
                             <br>
                             <span class="movement-meta">${escapeHtml(registro.actividad)} • ${escapeHtml(fecha)} • 🕒 ${escapeHtml(registro.hora)}</span>
                         </div>
-                        <button class="btn-undo" onclick="deshacerMovimiento(${index})">↩ Deshacer</button>
+                        ${canEdit() ? `<button class="btn-undo" onclick="deshacerMovimiento(${index})">↩ Deshacer</button>` : ""}
                     </div>
                 `;
             })
@@ -1597,6 +1679,7 @@ window.descargarTarjetaCopa = async (cupNumber) => {
 };
 
 window.registrarPuntos = async (casa) => {
+    if (!canEdit()) return;
     if (!HOUSE_ORDER.includes(casa)) {
         return;
     }
@@ -1628,6 +1711,8 @@ window.registrarPuntos = async (casa) => {
 };
 
 window.deshacerMovimiento = async (index) => {
+    const edit = beginEdit();
+    if (!edit) return;
     const registro = db.historial[index];
     if (!registro) {
         return;
@@ -1637,6 +1722,7 @@ window.deshacerMovimiento = async (index) => {
         return;
     }
 
+    if (!stillEditing(edit)) return;
     db.puntosEvento[registro.casa] -= registro.puntos;
     db.historial.splice(index, 1);
 
@@ -1645,6 +1731,7 @@ window.deshacerMovimiento = async (index) => {
 };
 
 window.actualizarBases = async () => {
+    if (!canEdit()) return;
     HOUSE_ORDER.forEach((casa) => {
         db.bases[casa] = Number.parseInt(document.getElementById(`base-${casa}`).value, 10) || 0;
     });
@@ -1654,6 +1741,7 @@ window.actualizarBases = async () => {
 };
 
 window.crearActividad = async () => {
+    if (!canEdit()) return;
     const nombre = nuevaActividadEl.value.trim();
 
     if (!nombre) {
@@ -1674,6 +1762,7 @@ window.crearActividad = async () => {
 };
 
 window.borrarActividad = async (index) => {
+    if (!canEdit()) return;
     if (db.actividades.length === 1) {
         showStatus("Debe quedar al menos una actividad activa.", "warning");
         return;
@@ -1687,6 +1776,8 @@ window.borrarActividad = async (index) => {
 };
 
 window.finalizarCopa = async () => {
+    const edit = beginEdit();
+    if (!edit) return;
     const puntajesFinales = getScoreSnapshot();
     const leaderInfo = getLeaderInfo(puntajesFinales);
 
@@ -1726,6 +1817,7 @@ window.finalizarCopa = async () => {
         return;
     }
 
+    if (!stillEditing(edit)) return;
     const nuevaCopa = {
         copa: numeroCopa,
         anio,
@@ -1748,19 +1840,20 @@ window.finalizarCopa = async () => {
     ceremonyCupNumber = numeroCopa;
 
     renderizarUI();
-    mostrarVista("ceremonia");
-    await guardarCambios();
-
-    if (!hasPendingLocalChanges) {
+    if (await guardarCambios() && isEditor(edit.session)) {
+        mostrarVista("ceremonia");
         showStatus(`Copa ${numeroCopa} finalizada: ${leaderInfo.winner} (${anio}).`, "info");
     }
 };
 
 window.resetearTodo = async () => {
+    const edit = beginEdit();
+    if (!edit) return;
     if (!await window.PWADialogs.confirm("¿Reiniciar la copa actual? Esto borrará puntos, actividades y movimientos sin tocar el historial de copas.")) {
         return;
     }
 
+    if (!stillEditing(edit)) return;
     const copasArchivadas = db.copas;
     db = createDefaultState();
     db.copas = copasArchivadas;
@@ -1783,77 +1876,70 @@ window.addEventListener("popstate", mostrarVistaDesdeUrl);
 window.addEventListener("hashchange", mostrarVistaDesdeUrl);
 mostrarVistaDesdeUrl();
 
-if (restoreLocalState()) {
-    enableCupBackup();
-    renderizarUI();
+renderCurrentState();
+if (published) hideLoadingOverlay();
+updateSyncStatus();
+
+const loadingTimer = setTimeout(() => {
     hideLoadingOverlay();
-    updateSyncStatus();
-}
+    if (!receivedCup && !published) showStatus("Todavía no hay una copia de la Copa. Revisá la conexión para cargar los resultados.", "warning");
+}, 8000);
 
-try {
-    const app = initializeApp(firebaseConfig);
-    const dbCloud = getDatabase(app);
-    copaRef = ref(dbCloud, "wizarcon_copa");
-    const connectedRef = ref(dbCloud, ".info/connected");
+async function connectCup() {
+    try {
+        const [{ initializeApp }, database] = await Promise.all([
+            import("https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"),
+        ]);
+        const { getDatabase, onValue, ref } = database;
+        runTransaction = database.runTransaction;
+        const app = initializeApp(firebaseConfig);
+        const cloud = getDatabase(app);
+        copaRef = ref(cloud, "wizarcon_copa");
 
-    onValue(connectedRef, (snapshot) => {
-        hasFirebaseConnectionState = true;
-        isFirebaseConnected = navigator.onLine && snapshot.val() === true;
-        updateSyncStatus();
+        onValue(ref(cloud, ".info/connected"), (snapshot) => {
+            connected = snapshot.val() === true;
+            updateSyncStatus();
+            if (connected) void syncPendingLocalChanges();
+        });
 
-        if (isFirebaseConnected) {
+        onValue(copaRef, (snapshot) => {
+            clearTimeout(loadingTimer);
+            receivedCup = true;
+            published = normalizeState(snapshot.val());
+            // Una visita de lectura nunca inicializa ni reescribe la base.
+            const saved = storeRecord(LAST_SYNCED_STATE_KEY, { state: published });
+            if (!sending) renderCurrentState();
+            hideLoadingOverlay();
+            updateSyncStatus();
+            if (!saved) showStatus("No se pudo guardar una copia para consultar sin conexión.", "warning");
             void syncPendingLocalChanges();
-        }
-    });
-
-    onValue(
-        copaRef,
-        (snapshot) => {
-            const data = snapshot.val();
-
-            if (hasPendingLocalChanges) {
-                renderizarUI();
-                hideLoadingOverlay();
-                void syncPendingLocalChanges();
-                return;
-            }
-
-            db = normalizeState(data);
-            enableCupBackup();
-
-            if (data === null) {
-                void guardarCambios();
-            } else {
-                saveLastSyncedState();
-                updateSyncStatus();
-            }
-
-            renderizarUI();
+        }, () => {
+            clearTimeout(loadingTimer);
+            receivedCup = false;
+            renderCurrentState();
             hideLoadingOverlay();
-        },
-        (error) => {
-            console.error("No se pudo sincronizar la copa.", error);
-            showStatus("No se pudo sincronizar con Firebase. Revisá la conexión antes de seguir.", "error");
-            renderizarUI();
-            hideLoadingOverlay();
-        },
-    );
-} catch (error) {
-    console.error("No se pudo inicializar Firebase.", error);
-    showStatus("No se pudo iniciar la conexión con Firebase. La interfaz cargó en modo local.", "error");
-    renderizarUI();
-    hideLoadingOverlay();
+            showStatus("No se pudo leer la Copa en Firebase. La edición está bloqueada.", "error");
+        });
+
+        endSession = await setupEditor(app, (uid, onValueChanged, onError) =>
+            onValue(ref(cloud, "wizarcon_editores/" + uid), onValueChanged, onError), setEditor, showStatus);
+    } catch {
+        clearTimeout(loadingTimer);
+        hideLoadingOverlay();
+        setEditor(null);
+        showStatus("No se pudo conectar con Firebase. Volvé a abrir la app con internet.", "error");
+    }
 }
 
-window.addEventListener("online", () => {
-    updateSyncStatus();
-    void syncPendingLocalChanges();
-});
+void connectCup();
 
 window.addEventListener("offline", () => {
-    hasFirebaseConnectionState = true;
-    isFirebaseConnected = false;
+    connected = false;
     updateSyncStatus();
+});
+window.addEventListener("online", () => {
+    if (!copaRef) void connectCup();
 });
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
