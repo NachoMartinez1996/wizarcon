@@ -101,7 +101,15 @@ try:
   other.wait_for_function('fakeServer.attempts===1')
   expect(other.get_by_role('button',name='Reintentar sincronización')).to_be_enabled()
   assert other.evaluate('fakeServer.writes')==0
+  expect(other.locator('#status-banner')).to_contain_text('Firebase rechazó')
   assert other.evaluate('JSON.parse(localStorage.getItem("wizarcon_copa_draft_v2:"+sessionStorage.getItem("wizarcon_copa_draft_session_v2"))).state.puntosEvento.Gryffindor')==10
+  # A remote empty snapshot after confirmed data must not initialize over it.
+  third=ctx.new_page();third.goto(base)
+  expect(third.locator('#loading-overlay')).not_to_be_visible(timeout=15000)
+  third.evaluate('fakeServer.remote=null;fakeServer.callbacks.wizarcon_copa({val:()=>null})')
+  expect(third.locator('#status-banner')).to_contain_text('No se confirmó una Copa válida')
+  expect(third.locator('.btn-rav')).to_be_disabled()
+  assert third.evaluate('fakeServer.writes')==0
   browser.close()
 finally:
  server.shutdown()

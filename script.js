@@ -1466,6 +1466,8 @@ function updateSyncStatus() {
         showStatus("Conflicto de sincronización. No reemplazamos los resultados publicados. Recuperá el borrador en Copia de seguridad.","warning");
     } else if(pending?.unsaved) {
         showStatus("No se pudo guardar el borrador local. Descargá una copia antes de cerrar.","error");
+    } else if(pending?.denied && !sending) {
+        showStatus("Firebase rechazó la escritura. Los cambios se conservan en este dispositivo y no se publicaron.","error");
     } else if(pending) {
         showStatus(sending?"Esperando confirmación de Firebase…":"Cambios guardados en este dispositivo, pendientes de confirmación.","warning");
     } else if(damagedRemote) {
@@ -1496,7 +1498,7 @@ function restoreLocalState() {
     expectedDraftRaw=readRaw(draftKey);
     const saved=parse(expectedDraftRaw);
     if(saved?.format===2 && Object.hasOwn(saved,"base") && validRemote(saved.base)&&validState(saved.state)) {
-        pending={base:saved.base,state:saved.state,blocked:Boolean(saved.blocked),unsaved:false};
+        pending={base:saved.base,state:saved.state,blocked:Boolean(saved.blocked),denied:Boolean(saved.denied),unsaved:false};
         if(!baseReady) { published=saved.base;baseReady=true; }
     } else if(expectedDraftRaw!==null) {
         // preserve unreadable draft under original key
@@ -1539,6 +1541,7 @@ async function syncPendingLocalChanges() {
         return true;
     } catch(error) {
         console.error("No se confirmó la sincronización.",error);
+        if(pending && /permission.denied/i.test(error.code||error.message||"")) {pending.denied=true;saveDraft();}
         return false;
     } finally {
         if(sending===attempt) {
@@ -1551,7 +1554,7 @@ async function syncPendingLocalChanges() {
 async function guardarCambios() {
     if(!canEdit()) return false;
     // Reemplazo inmutable: una confirmación anterior nunca limpia la edición posterior.
-    pending={base:pending?pending.base:published,state:normalizeState(db),blocked:false,unsaved:false};
+    pending={base:pending?pending.base:published,state:normalizeState(db),blocked:false,denied:pending?.denied??false,unsaved:false};
     saveDraft();updateSyncStatus();
     return syncPendingLocalChanges();
 }
