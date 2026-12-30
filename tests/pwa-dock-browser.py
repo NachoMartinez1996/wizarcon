@@ -17,7 +17,7 @@ try:
    if url.endswith('/firebase-app.js'):
     r.fulfill(content_type='text/javascript',body='export const initializeApp=()=>({});')
    elif url.endswith('/firebase-database.js'):
-    r.fulfill(content_type='text/javascript',body="export const getDatabase=()=>({});export const ref=(_,path)=>({path});export const onValue=(r,cb)=>{queueMicrotask(()=>cb({exists:()=>false,val:()=>r.path==='.info/connected'?true:null}));return ()=>{}};export const set=()=>Promise.resolve();")
+    r.fulfill(content_type='text/javascript',body="export const getDatabase=()=>({});export const ref=(_,path)=>({path});export const onValue=(r,cb)=>{queueMicrotask(()=>cb({exists:()=>false,val:()=>r.path==='.info/connected'?true:null}));return ()=>{}};export const get=async()=>({val:()=>null});export const runTransaction=async()=>{throw Error('unexpected write')};")
    elif url.startswith(base) or url.startswith('data:'):r.continue_()
    else:r.abort()
   ctx.route('**/*',route)

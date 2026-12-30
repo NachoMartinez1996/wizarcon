@@ -20,3 +20,4 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tests/pwa-dock-browser.py
       - run: python tests/cup-cards-browser.py
+      - run: python tests/cup-sync-browser.py
