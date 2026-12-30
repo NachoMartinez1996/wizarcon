@@ -11,3 +11,9 @@
 - Exportación de copia JSON del estado recuperado, sin modificar Firebase.
 - Restauración pendiente: la sincronización actual escribe el estado completo y una importación podría sobrescribir cambios de otros usuarios. Diseñar autorización y control de conflictos antes de habilitarla.
 - Pendiente comprobar la descarga en navegador.
+
+### 4.4.19: conservación independiente de las reglas de edición
+- La Copa compartida conserva la ruta y el esquema. La aplicación actual no autentica cuentas: separa borradores por sesión local, no por identidad. No migrar pendientes sin dueño a una cuenta.
+- La edición compara dentro de una transacción su base con la versión remota; si cambió, conserva el borrador y permite exportar antes de descartar. Un reintento que encuentra exactamente el resultado ya publicado no vuelve a sumar.
+- No se inicializa Firebase al abrir la aplicación. No se modifican reglas ni datos reales. Las reglas antiguas no constan en este repositorio; las pruebas reproducen acceso previo de lectura/escritura y el rechazo de la configuración futura, sin pretender certificar permisos de producción.
+- La separación de lectores/editores y de borradores por UID requiere publicar las reglas y configurar Authentication de la PR de acceso por cuenta.
