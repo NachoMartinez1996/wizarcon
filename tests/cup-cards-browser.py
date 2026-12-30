@@ -54,7 +54,7 @@ try:
             body = f"""const state={json.dumps(STATE)};export const getDatabase=()=>({{}});
             export const ref=(_,path)=>({{path}});
             export const onValue=(r,cb)=>{{queueMicrotask(()=>cb({{exists:()=>true,val:()=>r.path==='.info/connected'?true:state}}));return ()=>{{}}}};
-            export const get=async()=>({{val:()=>state}}); export const runTransaction=async()=>{{window.cardWrites++;throw Error("unexpected write")}};"""
+            export const set=()=>{{window.cardWrites++;return Promise.resolve()}};"""
             r.fulfill(content_type="text/javascript",body=body)
         elif url.startswith(BASE) or url.startswith("data:"):
             r.continue_()

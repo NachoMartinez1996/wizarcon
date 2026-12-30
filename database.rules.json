@@ -1,0 +1,16 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "wizarcon_copa": {
+      ".read": true,
+      ".write": "auth != null && root.child('wizarcon_editores').child(auth.uid).val() === true && newData.exists()",
+      ".validate": "newData.hasChildren(['bases', 'puntosEvento', 'actividades', 'copas'])"
+    },
+    "wizarcon_editores": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

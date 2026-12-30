@@ -20,9 +20,9 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tests/pwa-dock-browser.py
       - run: python tests/cup-cards-browser.py
-      - run: python tests/cup-sync-browser.py
+      - run: python tests/editor-access-browser.py
 
-  compatibility-models:
+  database-rules:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,7 +36,5 @@ jobs:
           java-version: 21
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
-      - name: Modelo de reglas anteriores (no son reglas de producción)
-        run: npx --yes firebase-tools@14 emulators:exec --config tests/firebase-legacy-model.json --only database --project demo-wizarcon "python3 tests/cup-sync-integration.py legacy"
-      - name: Modelo de reglas futuras (PR de permisos)
-        run: npx --yes firebase-tools@14 emulators:exec --config tests/firebase-future-model.json --only database --project demo-wizarcon "python3 tests/cup-sync-integration.py future"
+      - name: Probar permisos y sesión en emuladores locales
+        run: npx --yes firebase-tools@14 emulators:exec --only auth,database --project demo-wizarcon "python3 tests/database-rules.py && python3 tests/editor-integration.py"

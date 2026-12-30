@@ -1,5 +1,7 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getDatabase, onValue, ref, runTransaction, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { initializeEditor, setupEditor } from "./editor-access.js?v=4.5.0";
+
+let runTransaction;
+let getRemote;
 
 const HOUSE_ORDER = ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"];
 const HOUSE_ICONS = {
@@ -1259,64 +1261,69 @@ function formatHistoryDate(registro) {
 
 let db = createDefaultState();
 let copaRef = null;
-let backupDataReady = false;
-let published = null; // última lectura confirmada; null nunca significa "sin leer"
-let baseReady = false;
-let damagedRemote=false;
-let connected = false;
-let readGeneration=0;
-let pending = null;
+let editor = null;
+let endSession;
+let draft = null;
 let sending = null;
+let connected = false;
+let receivedCup = false;
+let published = readState(LAST_SYNCED_STATE_KEY);
+let publishedRaw;
 let selectedCupNumber = null;
 let ceremonyCupNumber = null;
-const JOURNAL = "wizarcon_copa_draft_v2:";
-const SESSION = "wizarcon_copa_draft_session_v2";
-const CACHE = "wizarcon_copa_confirmed_v2";
-const recovery = document.getElementById("cup-recovery");
-const feedback = document.getElementById("cup-backup-feedback");
-let draftKey;
-let expectedDraftRaw = null;
-try {
-    let id = sessionStorage.getItem(SESSION);
-    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem(SESSION, id); }
-    draftKey = JOURNAL + id;
-} catch { draftKey = JOURNAL + crypto.randomUUID(); }
 
-function readRaw(key) {
-    try { return localStorage.getItem(key); } catch { return null; }
+const roleLabel = document.getElementById("access-label");
+const conflictPanel = document.getElementById("draft-warning");
+const backupStatus = document.getElementById("cup-backup-feedback");
+const exportBackup = document.getElementById("export-cup-backup");
+
+function readRecord(key) {
+    try {
+        return JSON.parse(localStorage.getItem(key));
+    } catch {
+        return null;
+    }
 }
-function parse(raw) {
-    try { return JSON.parse(raw); } catch { return null; }
+
+function knownState(state) {
+    return state && typeof state === "object"
+        && ["bases", "puntosEvento", "actividades", "historial", "copas"].some(key => Object.hasOwn(state, key));
 }
-function validState(state) {
-    return !!state && typeof state === "object" && !Array.isArray(state)
-        && ["bases", "puntosEvento", "actividades", "historial", "copas", "historialCopas"].some(k => Object.hasOwn(state,k));
+
+function readState(key) {
+    const record = readRecord(key);
+    const state = record?.state ?? record;
+    return knownState(state) ? normalizeState(state) : null;
 }
-function validRemote(state) { return state === null || validState(state); }
-// Firebase no almacena listas/objetos vacíos ni valores nulos. Ordenar claves
-// evita confundir una reordenación con una edición. No normalizar los datos
-// remotos antes de comparar: también cuenta cualquier campo desconocido.
+
+function storeRecord(key, record) {
+    try {
+        localStorage.setItem(key, JSON.stringify({ ...record, savedAt: new Date().toISOString() }));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 function canonical(value) {
     if (value === null || value === undefined) return undefined;
     if (Array.isArray(value)) value = Object.fromEntries(value.map((v,i)=>[String(i),v]));
     if (typeof value !== "object") return value;
-    const entries = Object.keys(value).sort().map(k=>[k,canonical(value[k])]).filter(([,v])=>v!==undefined);
+    const entries=Object.keys(value).sort().map(k=>[k,canonical(value[k])]).filter(([,v])=>v!==undefined);
     return entries.length ? Object.fromEntries(entries) : undefined;
 }
-function equal(a,b) { return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b)); }
+function sameCup(a,b) { return JSON.stringify(canonical(a))===JSON.stringify(canonical(b)); }
 function desiredRemote(base,state) {
     if(base===null) return state;
     const before=normalizeState(base), desired={...base};
-    // Preserva campos remotos que la edición no modificó. Cuando se cambia
-    // una lista, reutiliza las entradas originales que siguen siendo iguales.
     for(const key of Object.keys(state)) {
-        if(equal(before[key],state[key])) continue;
+        if(sameCup(before[key],state[key]) && Object.hasOwn(base,key)) continue;
         if((key==="historial"||key==="copas") && Array.isArray(state[key])) {
             const prior=Array.isArray(base[key])?base[key]:key==="copas"&&Array.isArray(base.historialCopas)?base.historialCopas:[];
             const taken=new Set();
             const normalize=key==="copas"?normalizeCupEntry:normalizeHistoryEntry;
             desired[key]=state[key].map(entry=>{
-                const idx=prior.findIndex((raw,i)=>!taken.has(i)&&equal(normalize(raw),entry));
+                const idx=prior.findIndex((raw,i)=>!taken.has(i)&&sameCup(normalize(raw),entry));
                 if(idx<0)return entry;
                 taken.add(idx);return prior[idx];
             });
@@ -1324,238 +1331,246 @@ function desiredRemote(base,state) {
     }
     return desired;
 }
-
-function localWrite(key, data) {
-    try { const raw=JSON.stringify(data); localStorage.setItem(key,raw); return localStorage.getItem(key)===raw ? raw : null; }
-    catch { return null; }
-}
-function saveDraft() {
-    if (!pending) return false;
-    // Una pestaña duplicada puede heredar sessionStorage. Nunca reemplaza el
-    // borrador escrito por la otra: conserva su propia rama independiente.
-    if (readRaw(draftKey)!==expectedDraftRaw) {
-        draftKey = JOURNAL + crypto.randomUUID();
-        expectedDraftRaw = null;
-        try { sessionStorage.setItem(SESSION,draftKey.slice(JOURNAL.length)); } catch {}
-    }
-    const raw=localWrite(draftKey,{format:2,...pending,savedAt:new Date().toISOString(),unsaved:false});
-    if (raw!==null) expectedDraftRaw=raw;
-    pending.unsaved=raw===null;
-    renderRecovery();
-    return raw!==null;
-}
-function clearDraft() {
-    if (readRaw(draftKey)===expectedDraftRaw) {
-        try { localStorage.removeItem(draftKey); } catch {}
-    }
-    expectedDraftRaw=null;
-    pending=null;
-    renderRecovery();
-}
-function rememberRemote(raw) {
-    if(!validRemote(raw) || (raw===null && published!==null)) {
-        damagedRemote=true;
-        return false;
-    }
-    damagedRemote=false;
-    published=raw;
-    baseReady=true;
-    localWrite(CACHE,{format:2,raw,savedAt:new Date().toISOString()});
-    localWrite(LAST_SYNCED_STATE_KEY,{state:normalizeState(raw),savedAt:new Date().toISOString()});
-    return true;
-}
-function downloadBackup(state,status,extra={}) {
-    try {
-        const data={format:"wizarcon-copa-backup",version:1,exportedAt:new Date().toISOString(),syncStatus:status,state,...extra};
-        const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
-        const link=document.createElement("a");link.href=url;link.download="WizarCon-copa-"+status+"-"+data.exportedAt.slice(0,10)+".json";
-        document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-        feedback.textContent="Archivo preparado. No se modificaron los datos compartidos.";
-    } catch { feedback.textContent="No se pudo preparar la copia."; }
-}
-function otherDrafts() {
-    const items=[];
+function readRaw(key) { try{return localStorage.getItem(key);}catch{return null;} }
+function oldSessionDrafts() {
+    const records=[];
+    if(!isEditor())return records;
     try {
         for(let i=0;i<localStorage.length;i++) {
             const key=localStorage.key(i);
-            if(key===PENDING_STATE_KEY || (key.startsWith(JOURNAL)&&key!==draftKey)) {
-                const raw=localStorage.getItem(key), record=parse(raw);
-                items.push({label:key===PENDING_STATE_KEY?"Copia pendiente anterior, sin cuenta identificada":"Borrador de otra sesión local",record,raw});
+            if(key.startsWith("wizarcon_copa_draft_v2:")||key.startsWith(PENDING_STATE_KEY+":"+editor.uid+":recovery:")) {
+                const raw=readRaw(key), record=readRecord(key);
+                records.push({raw,record,account:key.startsWith(PENDING_STATE_KEY+":"+editor.uid+":recovery:")});
             }
         }
-    } catch {}
-    return items;
+    }catch{}
+    return records;
 }
-function renderRecovery() {
-    recovery.replaceChildren();
-    if (pending) {
+function renderRecoveredDrafts() {
+    const panel=document.getElementById("recovered-session-drafts");
+    panel.replaceChildren();
+    for(const item of oldSessionDrafts()) {
         const p=document.createElement("p");
-        p.textContent=pending.blocked?"Conflicto: los puntos publicados no se reemplazaron. Descargá tus cambios pendientes antes de descartarlos.":pending.unsaved?"Los cambios no pudieron guardarse en este dispositivo. Descargá una copia antes de cerrar.":"Cambios pendientes de esta sesión.";
-        recovery.append(p);
-        const exportButton=document.createElement("button");
-        exportButton.textContent="Exportar borrador de esta sesión";
-        exportButton.onclick=()=>downloadBackup(pending.state,"pending",{base:pending.base});
-        recovery.append(exportButton);
-        if(pending.blocked) {
-            const discard=document.createElement("button");
-            discard.textContent="Descartar este borrador";
-            discard.onclick=async()=>{
-                const previous=pending;
-                if(!await window.PWADialogs.confirm("¿Descartar este borrador? Los puntos publicados no cambiarán.")) return;
-                if(pending!==previous || sending) return;
-                clearDraft(); db=normalizeState(published);renderUI();updateSyncStatus();
-            };
-            recovery.append(discard);
-        }
-        const retry=document.createElement("button");
-        retry.textContent="Reintentar sincronización";
-        retry.disabled=Boolean(pending.blocked || sending || !connected);
-        retry.onclick=()=>void syncPendingLocalChanges();
-        recovery.append(retry);
+        p.textContent=item.account?"Borrador de esta cuenta conservado ante un conflicto entre pestañas.":"Borrador de una versión sin cuenta identificada; no se atribuye a esta cuenta.";
+        const button=document.createElement("button");button.type="button";button.textContent="Descargar borrador conservado";
+        button.onclick=()=>exportCopy(item.record?.state||{}, "pending",backupStatus,item.raw);
+        panel.append(p,button);
     }
-    for(const item of otherDrafts()) {
-        const p=document.createElement("p");p.textContent=item.label+": se conserva, nunca se publica automáticamente.";
-        const button=document.createElement("button");
-        button.textContent="Exportar copia conservada";
-        button.onclick=()=>downloadBackup(item.record?.state??item.record,"recovery",{original:item.raw});
-        recovery.append(p,button);
-        if(item.record?.format===2 && validRemote(item.record.base) && validState(item.record.state)) {
-            const resume=document.createElement("button");
-            resume.textContent="Recuperar para revisar";
-            resume.disabled=Boolean(pending||sending)||!baseReady;
-            resume.onclick=async()=>{
-                if(pending||sending||!baseReady)return;
-                if(!await window.PWADialogs.confirm("¿Recuperar una copia de este borrador? El original se conserva; solo se podrá enviar si la Copa publicada coincide con su punto de partida."))return;
-                if(pending||sending||!baseReady)return;
-                pending={base:item.record.base,state:item.record.state,blocked:!equal(published,item.record.base),unsaved:false};
-                if(!pending.blocked) db=normalizeState(pending.state);
-                saveDraft();renderUI();updateSyncStatus(); // explicit retry required
-            };
-            recovery.append(resume);
-        }
-    }
-    recovery.hidden=!recovery.children.length;
+    panel.hidden=!panel.children.length;
 }
-function enableCupBackup() {
-    backupDataReady=true;
-    document.getElementById("export-cup-backup").disabled=false;
+function isEditor(session = editor) {
+    return Boolean(session && session === editor && session.isCurrent() && receivedCup);
 }
-document.getElementById("export-cup-backup").addEventListener("click",()=>{
-    if(!backupDataReady) return;
-    downloadBackup(normalizeState(db),pending?"pending":connected&&baseReady?"confirmed":"local");
-});
-function hasPendingLocalChanges() { return Boolean(pending); }
-function canEdit() { return baseReady && !damagedRemote && !pending?.blocked; }
+
+function canEdit() {
+    return isEditor() && !draft?.blocked;
+}
+
 function beginEdit() {
-    if(!canEdit()) {
-        showStatus(pending?.blocked?"Revisá el conflicto de sincronización en Copia de seguridad.":"Esperá una copia confirmada de Firebase antes de editar.", "warning");
-        return null;
-    }
-    return {state:JSON.stringify(db)};
+    if (!canEdit()) return null;
+    return { session: editor, state: JSON.stringify(db) };
 }
+
 function stillEditing(edit) {
-    if(!canEdit() || JSON.stringify(db)!==edit.state) {
-        showStatus("La Copa cambió mientras confirmabas. Revisá los puntos y volvé a intentarlo.","warning");
-        return false;
-    }
-    return true;
+    if (!canEdit() || editor !== edit.session) return false;
+    if (JSON.stringify(db) === edit.state) return true;
+    showStatus("La Copa cambió mientras confirmabas. Revisá los datos y volvé a intentarlo.", "warning");
+    return false;
 }
+
+function renderAccess() {
+    const allowed = isEditor();
+    roleLabel.textContent = allowed ? "Modo edición" : "Solo lectura";
+    roleLabel.classList.toggle("is-editor", allowed);
+    conflictPanel.hidden = !(allowed && draft?.blocked);
+    document.querySelectorAll("[data-editor-only]").forEach(el => {
+        el.hidden = el.classList.contains("cup-backup") ? !allowed : !canEdit();
+    });
+    exportBackup.disabled = !allowed;
+    document.getElementById("legacy-backup").hidden = !allowed || !readState(PENDING_STATE_KEY);
+    renderRecoveredDrafts();
+}
+
+function renderCurrentState() {
+    // Sin una lectura ni una copia guardada no hay resultados para compartir.
+    for (const view of [vistaCopaEl, vistaHistorialCopasEl, vistaCeremoniaEl]) {
+        view.hidden = !published;
+    }
+    db = normalizeState(canEdit() && draft ? draft.state : published);
+    renderAccess();
+    renderizarUI();
+}
+
+function setEditor(uid, isCurrent) {
+    editor = uid ? { uid, isCurrent, key: PENDING_STATE_KEY + ":" + uid, expectedRaw:readRaw(PENDING_STATE_KEY+":"+uid) } : null;
+    sending = null;
+    draft = null;
+    backupStatus.textContent = "";
+    nuevaActividadEl.value = "";
+    puntosInputEl.value = "10";
+    if (editor) {
+        const saved = readRecord(editor.key);
+        if (knownState(saved?.state) && (knownState(saved?.base)||saved.base===null)) {
+            draft = { base: saved.base, state: normalizeState(saved.state), blocked: Boolean(saved.blocked)||!saved.rawBase };
+        }
+    }
+    renderCurrentState();
+    updateSyncStatus();
+    void syncPendingLocalChanges();
+}
+
+function exportCopy(state, syncStatus, status, original = undefined) {
+    if (!isEditor() || !state) return;
+    try {
+        const backup = {
+            format: "wizarcon-copa-backup", version: 1, exportedAt: new Date().toISOString(),
+            syncStatus, state: normalizeState(state), original,
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "WizarCon-copa-" + syncStatus + "-" + backup.exportedAt.slice(0, 10) + ".json";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        const message = syncStatus === "pending" ? "Copia de los cambios pendientes preparada." : "Archivo de la Copa preparado.";
+        if (status === statusBannerEl) showStatus(message);
+        else status.textContent = message;
+    } catch {
+        if (status === statusBannerEl) showStatus("No se pudo preparar la copia.", "error");
+        else status.textContent = "No se pudo preparar la copia.";
+    }
+}
+
+exportBackup.addEventListener("click", () => {
+    const status = draft && !draft.blocked ? "pending" : connected ? "connected" : "local";
+    exportCopy(db, status, backupStatus);
+});
+// Una versión anterior no registraba la identidad de quien editó. Nunca publicar esa copia.
+document.getElementById("export-legacy").addEventListener("click", () => {
+    if (isEditor()) exportCopy(readState(PENDING_STATE_KEY), "pending", backupStatus);
+});
+document.getElementById("export-draft").addEventListener("click", () => {
+    if (draft?.blocked) exportCopy(draft.state, "pending", statusBannerEl);
+});
+document.getElementById("discard-draft").addEventListener("click", async () => {
+    const previous = draft;
+    if (!isEditor() || !previous?.blocked) return;
+    if (!await window.PWADialogs.confirm("¿Descartar los cambios locales pendientes? Los puntos publicados se conservarán.")) return;
+    if (!isEditor() || draft !== previous) return;
+    clearDraft();
+    renderCurrentState();
+    updateSyncStatus();
+});
+
+function clearDraft() {
+    const saved = readRecord(editor.key);
+    if (saved && readRaw(editor.key)===editor.expectedRaw && sameCup(saved.state, draft.state)) {
+        try {
+            localStorage.removeItem(editor.key);
+        } catch {
+            showStatus("No se pudo limpiar la copia local de pendientes.", "warning");
+        }
+    }
+    editor.expectedRaw=readRaw(editor.key);
+    draft = null;
+}
+
 function updateSyncStatus() {
-    renderRecovery();
-    if(pending?.blocked) {
-        showStatus("Conflicto de sincronización. No reemplazamos los resultados publicados. Recuperá el borrador en Copia de seguridad.","warning");
-    } else if(pending?.unsaved) {
-        showStatus("No se pudo guardar el borrador local. Descargá una copia antes de cerrar.","error");
-    } else if(pending?.denied && !sending) {
-        showStatus("Firebase rechazó la escritura. Los cambios se conservan en este dispositivo y no se publicaron.","error");
-    } else if(pending) {
-        showStatus(sending?"Esperando confirmación de Firebase…":"Cambios guardados en este dispositivo, pendientes de confirmación.","warning");
-    } else if(damagedRemote) {
-        showStatus("No se confirmó una Copa válida. Se conserva la última copia y se bloquea la edición.","error");
-    } else if(!baseReady) {
-        showStatus("Esperando una lectura confirmada de Firebase. La edición está protegida.","warning");
-    } else if(!connected) {
-        showStatus("Sin conexión: se conserva la última copia confirmada.","warning");
+    if (draft && canEdit()) {
+        if (draft.unsaved) {
+            showStatus("No hay espacio para guardar los cambios. Mantené abierta la app y descargá una copia.", "error");
+        } else if (connected && sending) {
+            showStatus("Guardando cambios en la Copa…", "info");
+        } else {
+            showStatus("Cambios pendientes en este dispositivo. Se sincronizarán al recuperar la conexión y verificar el permiso.", "warning");
+        }
+    } else if (!connected) {
+        showStatus(published ? "Sin conexión. Estás viendo la última copia guardada." : "Esperando los resultados de la Copa…", "warning");
     } else {
         clearStatus();
     }
 }
-function renderUI() {
-    renderizarUI();
-    document.querySelectorAll('[onclick^="registrarPuntos("],[onclick^="deshacerMovimiento("],[onclick^="borrarActividad("],[onclick="crearActividad()"],[onclick="finalizarCopa()"],[onclick="resetearTodo()"],[onchange="actualizarBases()"]').forEach(el=>{
-        if(!canEdit()) el.disabled=true;
-    });
-    if(canEdit()) {
-        document.querySelectorAll('[onclick^="registrarPuntos("],[onclick="crearActividad()"],[onclick="finalizarCopa()"],[onclick="resetearTodo()"],[onchange="actualizarBases()"]').forEach(el=>el.disabled=false);
+
+function saveDraft() {
+    if(readRaw(editor.key)!==editor.expectedRaw) {
+        draft.blocked=true;
+        // Otra pestaña de la misma cuenta escribió mientras editábamos.
+        // No reemplazarla: conservar la rama conflictiva para exportación.
+        editor.key=editor.key.split(":recovery:")[0]+":recovery:"+crypto.randomUUID();
+        editor.expectedRaw=null;
     }
+    draft.unsaved = !storeRecord(editor.key, { base: draft.base, rawBase:true, state: draft.state, blocked: draft.blocked });
+    if(!draft.unsaved) editor.expectedRaw=readRaw(editor.key);
 }
-function restoreLocalState() {
-    const cache=parse(readRaw(CACHE));
-    const old=parse(readRaw(LAST_SYNCED_STATE_KEY));
-    if(cache?.format===2 && Object.hasOwn(cache,"raw")&&validRemote(cache.raw)) {
-        published=cache.raw;baseReady=true;
-    } else if(validState(old?.state??old)) published=old.state??old;
-    expectedDraftRaw=readRaw(draftKey);
-    const saved=parse(expectedDraftRaw);
-    if(saved?.format===2 && Object.hasOwn(saved,"base") && validRemote(saved.base)&&validState(saved.state)) {
-        pending={base:saved.base,state:saved.state,blocked:Boolean(saved.blocked),denied:Boolean(saved.denied),unsaved:false};
-        if(!baseReady) { published=saved.base;baseReady=true; }
-    } else if(expectedDraftRaw!==null) {
-        // preserve unreadable draft under original key
-        draftKey=JOURNAL+crypto.randomUUID();
-        expectedDraftRaw=null;
-        try { sessionStorage.setItem(SESSION,draftKey.slice(JOURNAL.length)); } catch {}
-    }
-    db=normalizeState(pending&&!pending.blocked?pending.state:published);
-    if(baseReady||published!==null||pending) enableCupBackup();
-    renderUI();updateSyncStatus();
-    if(backupDataReady) hideLoadingOverlay();
-}
+
 async function syncPendingLocalChanges() {
-    if(!pending||pending.blocked||sending||!connected||!copaRef||!baseReady||damagedRemote) return false;
-    const attempt=pending;
-    sending=attempt;updateSyncStatus();
-    const target=desiredRemote(attempt.base,attempt.state);
+    if (!canEdit() || !draft || sending || !connected || !copaRef) return false;
+    const session = editor;
+    const pending = draft;
+    sending = pending;
+    updateSyncStatus();
     try {
-        // Obtener lectura en el cliente actual, luego comparar dentro de la
-        // transacción, sobre la misma ruta y esquema (sin nuevas reglas).
-        const fresh=await get(copaRef);
-        if(!connected || sending!==attempt) return false;
-        if(!validRemote(fresh.val())) throw Error("Respuesta de Copa inválida");
-        const result=await runTransaction(copaRef,current=>{
-            if(!connected||sending!==attempt) return;
-            if(!equal(current,attempt.base)) return;
+        // La copia confirmada y la de trabajo se mantienen separadas, incluso
+        // cuando llegan varios puntos mientras hay una escritura en curso.
+        const target=desiredRemote(pending.base,pending.state);
+        const fresh=await getRemote(copaRef);
+        if(!isEditor(session)||!connected||sending!==pending)return false;
+        if(fresh.val()!==null&&!knownState(fresh.val())) throw Error("Copa inválida");
+        const result = await runTransaction(copaRef, current => {
+            if (!isEditor(session) || !sameCup(current, pending.base)) return;
             return target;
-        },{applyLocally:false});
-        if(sending!==attempt) return false;
-        const actual=result.snapshot.val();
-        if(!rememberRemote(actual)) { pending.blocked=true;saveDraft();db=normalizeState(published);renderUI();return false; }
-        if(!result.committed&&!equal(actual,target)) {
-            pending.blocked=true;saveDraft();db=normalizeState(published);renderUI();
+        }, { applyLocally: false });
+        if (!isEditor(session)) return false;
+        const raw=result.snapshot.val();
+        if((raw===null&&publishedRaw!==null)||(!knownState(raw)&&raw!==null)) {
+            receivedCup=false;draft.blocked=true;saveDraft();renderCurrentState();
+            showStatus("No se confirmó una Copa válida. Se preservaron la copia y los pendientes.","error");
             return false;
         }
-        // Confirmación perdida: mismo estado ya publicado, no volver a sumar.
-        if(pending===attempt) clearDraft();
-        else { pending.base=actual;saveDraft(); }
-        db=normalizeState(pending?pending.state:published);renderUI();
+        publishedRaw=raw;
+        published = normalizeState(raw);
+        storeRecord(LAST_SYNCED_STATE_KEY, { state: published });
+        if (!result.committed && !sameCup(raw, target)) {
+            draft.blocked = true;
+            saveDraft();
+            renderCurrentState();
+            showStatus("No se reemplazaron los resultados publicados. Revisá los cambios pendientes.", "warning");
+            return false;
+        }
+        if (pending === draft) {
+            clearDraft();
+        } else {
+            draft.base = publishedRaw;
+            saveDraft();
+        }
+        sending = null;
+        updateSyncStatus();
+        if (draft) return syncPendingLocalChanges();
         return true;
-    } catch(error) {
-        console.error("No se confirmó la sincronización.",error);
-        if(pending && /permission.denied/i.test(error.code||error.message||"")) {pending.denied=true;saveDraft();}
+    } catch (error) {
+        if (!isEditor(session)) return false;
+        if (/permission.denied/i.test(error.code || error.message)) {
+            draft.blocked = true;
+            saveDraft();
+            await endSession("Firebase rechazó la edición. Volviste al modo de lectura. Tus cambios no se publicaron.");
+        } else {
+            showStatus("No se confirmó el envío de los cambios. Descargá una copia o volvé a abrir la aplicación para reintentar.", "error");
+        }
         return false;
     } finally {
-        if(sending===attempt) {
-            sending=null;updateSyncStatus();
-            if(pending && pending!==attempt && !pending.blocked && equal(pending.base,published)) void syncPendingLocalChanges();
-            else if(!pending && connected) void refreshRemote();
-        }
+        if (sending === pending) sending = null;
     }
 }
+
 async function guardarCambios() {
-    if(!canEdit()) return false;
-    // Reemplazo inmutable: una confirmación anterior nunca limpia la edición posterior.
-    pending={base:pending?pending.base:published,state:normalizeState(db),blocked:false,denied:pending?.denied??false,unsaved:false};
-    saveDraft();updateSyncStatus();
+    if (!canEdit()) return false;
+    draft = { state: normalizeState(db), base: draft ? draft.base : publishedRaw, blocked: false };
+    saveDraft();
+    if(draft.blocked)renderCurrentState();
+    updateSyncStatus();
     return syncPendingLocalChanges();
 }
 
@@ -1569,7 +1584,7 @@ function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryA
         .join("");
     selectActividadEl.value = db.actividades.includes(selectedActivity) ? selectedActivity : db.actividades[0];
 
-    listaActividadesEl.innerHTML = db.actividades
+    listaActividadesEl.innerHTML = !canEdit() ? "" : db.actividades
         .map((actividad, index) => `
             <div class="act-item">
                 <span>${escapeHtml(actividad)}</span>
@@ -1625,7 +1640,7 @@ function renderizarUI(selectedActivity = getSelectedActivity(), selectedHistoryA
                             <br>
                             <span class="movement-meta">${escapeHtml(registro.actividad)} • ${escapeHtml(fecha)} • 🕒 ${escapeHtml(registro.hora)}</span>
                         </div>
-                        <button class="btn-undo" onclick="deshacerMovimiento(${index})">↩ Deshacer</button>
+                        ${canEdit() ? `<button class="btn-undo" onclick="deshacerMovimiento(${index})">↩ Deshacer</button>` : ""}
                     </div>
                 `;
             })
@@ -1741,8 +1756,7 @@ window.descargarTarjetaCopa = async (cupNumber) => {
 };
 
 window.registrarPuntos = async (casa) => {
-    const edit = beginEdit();
-    if (!edit) return;
+    if (!canEdit()) return;
     if (!HOUSE_ORDER.includes(casa)) {
         return;
     }
@@ -1794,8 +1808,7 @@ window.deshacerMovimiento = async (index) => {
 };
 
 window.actualizarBases = async () => {
-    const edit = beginEdit();
-    if (!edit) return;
+    if (!canEdit()) return;
     HOUSE_ORDER.forEach((casa) => {
         db.bases[casa] = Number.parseInt(document.getElementById(`base-${casa}`).value, 10) || 0;
     });
@@ -1805,8 +1818,7 @@ window.actualizarBases = async () => {
 };
 
 window.crearActividad = async () => {
-    const edit = beginEdit();
-    if (!edit) return;
+    if (!canEdit()) return;
     const nombre = nuevaActividadEl.value.trim();
 
     if (!nombre) {
@@ -1827,8 +1839,7 @@ window.crearActividad = async () => {
 };
 
 window.borrarActividad = async (index) => {
-    const edit = beginEdit();
-    if (!edit) return;
+    if (!canEdit()) return;
     if (db.actividades.length === 1) {
         showStatus("Debe quedar al menos una actividad activa.", "warning");
         return;
@@ -1906,10 +1917,8 @@ window.finalizarCopa = async () => {
     ceremonyCupNumber = numeroCopa;
 
     renderizarUI();
-    mostrarVista("ceremonia");
-    await guardarCambios();
-
-    if (!hasPendingLocalChanges()) {
+    if (await guardarCambios() && isEditor(edit.session)) {
+        mostrarVista("ceremonia");
         showStatus(`Copa ${numeroCopa} finalizada: ${leaderInfo.winner} (${anio}).`, "info");
     }
 };
@@ -1944,50 +1953,84 @@ window.addEventListener("popstate", mostrarVistaDesdeUrl);
 window.addEventListener("hashchange", mostrarVistaDesdeUrl);
 mostrarVistaDesdeUrl();
 
-restoreLocalState();
-const loadingTimeout=setTimeout(()=>{hideLoadingOverlay();updateSyncStatus();},8000);
-async function refreshRemote() {
-    const generation=++readGeneration;
+renderCurrentState();
+if (published) hideLoadingOverlay();
+updateSyncStatus();
+
+const loadingTimer = setTimeout(() => {
+    hideLoadingOverlay();
+    if (!receivedCup && !published) showStatus("Todavía no hay una copia de la Copa. Revisá la conexión para cargar los resultados.", "warning");
+}, 8000);
+
+async function connectCup() {
     try {
-        const snapshot=await get(copaRef);
-        if(!connected||sending||generation!==readGeneration) return;
-        if(!rememberRemote(snapshot.val())) { renderUI();updateSyncStatus();return; }
-        if(!pending||pending.blocked) db=normalizeState(published);
-        enableCupBackup(); renderUI(); hideLoadingOverlay(); updateSyncStatus();
-        void syncPendingLocalChanges();
-    } catch(error) { showStatus("No se pudo confirmar la lectura de Firebase. Se conserva la copia local.","warning"); }
-}
-try {
-    const app=initializeApp(firebaseConfig);
-    const cloud=getDatabase(app);
-    copaRef=ref(cloud,"wizarcon_copa");
-    onValue(ref(cloud,".info/connected"),snapshot=>{
-        connected=snapshot.val()===true && navigator.onLine;
-        updateSyncStatus();
-        if(connected) void refreshRemote();
-    });
-    onValue(copaRef,snapshot=>{
-        if(!connected || sending) return;
-        readGeneration++;
-        clearTimeout(loadingTimeout);
-        if(!rememberRemote(snapshot.val())) {
-            renderUI();updateSyncStatus();
-            hideLoadingOverlay();return;
+        const [{ initializeApp }, database] = await Promise.all([
+            import("https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"),
+        ]);
+        const { getDatabase, onValue, ref } = database;
+        runTransaction = database.runTransaction;
+        getRemote=database.get;
+        const app = initializeApp(firebaseConfig);
+        const session = await initializeEditor(app);
+        const cloud = getDatabase(app);
+        copaRef = ref(cloud, "wizarcon_copa");
+
+        onValue(ref(cloud, ".info/connected"), (snapshot) => {
+            connected = snapshot.val() === true;
+            updateSyncStatus();
+            if (connected) void syncPendingLocalChanges();
+        });
+
+        onValue(copaRef, (snapshot) => {
+            clearTimeout(loadingTimer);
+            const raw=snapshot.val();
+            if((raw===null&&published!==null)||(!knownState(raw)&&raw!==null)) {
+                receivedCup=false;renderCurrentState();hideLoadingOverlay();
+                showStatus("No se confirmó una Copa válida. Se conserva la última copia.","error");
+                return;
+            }
+            receivedCup = true;
+            publishedRaw=raw;
+            published = normalizeState(raw);
+            // Una visita de lectura nunca inicializa ni reescribe la base.
+            const saved = storeRecord(LAST_SYNCED_STATE_KEY, { state: published });
+            if (!sending) renderCurrentState();
+            hideLoadingOverlay();
+            updateSyncStatus();
+            if (!saved) showStatus("No se pudo guardar una copia para consultar sin conexión.", "warning");
+            void syncPendingLocalChanges();
+        }, () => {
+            clearTimeout(loadingTimer);
+            receivedCup = false;
+            renderCurrentState();
+            hideLoadingOverlay();
+            showStatus("No se pudo leer la Copa en Firebase. La edición está bloqueada.", "error");
+        });
+
+        if (session) {
+            endSession = setupEditor(session, (uid, onValueChanged, onError) =>
+                onValue(ref(cloud, "wizarcon_editores/" + uid), onValueChanged, onError), setEditor, showStatus);
         }
-        if(!pending || pending.blocked) db=normalizeState(published);
-        enableCupBackup();renderUI();hideLoadingOverlay();updateSyncStatus();
-        void syncPendingLocalChanges();
-    },error=>{
-        console.error("No se pudo leer la Copa.",error);
-        connected=false;hideLoadingOverlay();updateSyncStatus();
-    });
-} catch(error) {
-    console.error("No se pudo iniciar Firebase.",error);
-    hideLoadingOverlay();updateSyncStatus();
+    } catch {
+        clearTimeout(loadingTimer);
+        hideLoadingOverlay();
+        setEditor(null);
+        const message = "No se pudo conectar con Firebase. Volvé a abrir la app con internet.";
+        document.getElementById("editor-feedback").textContent = message;
+        showStatus(message, "error");
+    }
 }
-window.addEventListener("online",()=>{updateSyncStatus();});
-window.addEventListener("offline",()=>{connected=false;updateSyncStatus();});
-window.addEventListener("storage",event=>{if(event.key?.startsWith("wizarcon_copa_"))renderRecovery();});
+
+void connectCup();
+
+window.addEventListener("offline", () => {
+    connected = false;
+    updateSyncStatus();
+});
+window.addEventListener("online", () => {
+    if (!copaRef) void connectCup();
+});
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
     window.addEventListener("load", async () => {
