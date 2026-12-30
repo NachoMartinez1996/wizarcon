@@ -35,3 +35,5 @@ Para sumar una persona, creá otra cuenta y agregá su propio UID con valor `tru
 
 El público ve la última Copa guardada en su dispositivo. Para empezar a editar hace falta conectarse y verificar el permiso. Si se corta la señal con la edición abierta, los cambios quedan asociados a esa cuenta en ese dispositivo. Cuando vuelve la conexión, WizarCon verifica que los resultados compartidos no hayan cambiado. Si hay diferencias, permite descargar los pendientes para cotejarlos y volver a cargar solo lo que corresponda. Descartar pendientes no borra la Copa publicada.
 Las copias pendientes de versiones anteriores a la 4.5.0 no identificaban al editor. Si existe alguna, aparece en **Copia de seguridad de la Copa** al ingresar como editor. Se puede descargar para revisarla y nunca se publica automáticamente.
+
+Los borradores por sesión local de la 4.4.19 también se ofrecen como archivos de rescate, sin adjudicarlos a ningún UID ni enviarlos automáticamente. Si dos pestañas con el mismo UID escriben un borrador local diferente, se conserva la rama de conflicto para su propia cuenta.

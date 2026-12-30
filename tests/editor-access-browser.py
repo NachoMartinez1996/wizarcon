@@ -45,6 +45,7 @@ window.emit = (path, value) => listeners.get(path)?.({val:()=>structuredClone(va
 window.remote = state => { window.cup=state; window.emit("wizarcon_copa",state); };
 window.connection = value => window.emit(".info/connected",value);
 export const getDatabase = () => ({});
+export const get=async()=>({val:()=>structuredClone(window.cup)});
 export const ref = (_,path)=>({path});
 export const onValue = ({path},cb) => {
     listeners.set(path,cb);
@@ -104,6 +105,7 @@ def test(browser):
     ctx.add_init_script(f"""
         window.cup={json.dumps(STATE)};
         window.fakePassword={json.dumps(SECRET)};
+        localStorage.setItem("wizarcon_copa_draft_v2:test-session",JSON.stringify({{format:2,base:{json.dumps(STATE)},state:{json.dumps(old)}}}));
         localStorage.setItem("{PENDING}",JSON.stringify({{state:{json.dumps(old)}}}));
     """)
     ctx.route("**/*", route)
@@ -142,6 +144,9 @@ def test(browser):
     expect(page.locator("#export-legacy")).to_be_visible()
     with page.expect_download() as download:
         page.click("#export-legacy")
+    assert json.loads(download.value.path().read_text())["state"]["puntosEvento"]["Ravenclaw"]==999
+    with page.expect_download() as download:
+        page.get_by_role("button",name="Descargar borrador conservado").click()
     assert json.loads(download.value.path().read_text())["state"]["puntosEvento"]["Ravenclaw"]==999
     page.click(".btn-rav")
     score(page,22)

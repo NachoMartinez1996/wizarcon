@@ -1,6 +1,7 @@
 import { initializeEditor, setupEditor } from "./editor-access.js?v=4.5.0";
 
 let runTransaction;
+let getRemote;
 
 const HOUSE_ORDER = ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"];
 const HOUSE_ICONS = {
@@ -1267,6 +1268,7 @@ let sending = null;
 let connected = false;
 let receivedCup = false;
 let published = readState(LAST_SYNCED_STATE_KEY);
+let publishedRaw;
 let selectedCupNumber = null;
 let ceremonyCupNumber = null;
 
@@ -1303,13 +1305,59 @@ function storeRecord(key, record) {
     }
 }
 
-function sameCup(a, b) {
-    // Realtime Database omite las listas vacías en la lectura.
-    const serialize = state => JSON.stringify(normalizeState(state),
-        (_, value) => Array.isArray(value) && !value.length ? undefined : value);
-    return serialize(a) === serialize(b);
+function canonical(value) {
+    if (value === null || value === undefined) return undefined;
+    if (Array.isArray(value)) value = Object.fromEntries(value.map((v,i)=>[String(i),v]));
+    if (typeof value !== "object") return value;
+    const entries=Object.keys(value).sort().map(k=>[k,canonical(value[k])]).filter(([,v])=>v!==undefined);
+    return entries.length ? Object.fromEntries(entries) : undefined;
 }
-
+function sameCup(a,b) { return JSON.stringify(canonical(a))===JSON.stringify(canonical(b)); }
+function desiredRemote(base,state) {
+    if(base===null) return state;
+    const before=normalizeState(base), desired={...base};
+    for(const key of Object.keys(state)) {
+        if(sameCup(before[key],state[key]) && Object.hasOwn(base,key)) continue;
+        if((key==="historial"||key==="copas") && Array.isArray(state[key])) {
+            const prior=Array.isArray(base[key])?base[key]:key==="copas"&&Array.isArray(base.historialCopas)?base.historialCopas:[];
+            const taken=new Set();
+            const normalize=key==="copas"?normalizeCupEntry:normalizeHistoryEntry;
+            desired[key]=state[key].map(entry=>{
+                const idx=prior.findIndex((raw,i)=>!taken.has(i)&&sameCup(normalize(raw),entry));
+                if(idx<0)return entry;
+                taken.add(idx);return prior[idx];
+            });
+        } else desired[key]=state[key];
+    }
+    return desired;
+}
+function readRaw(key) { try{return localStorage.getItem(key);}catch{return null;} }
+function oldSessionDrafts() {
+    const records=[];
+    if(!isEditor())return records;
+    try {
+        for(let i=0;i<localStorage.length;i++) {
+            const key=localStorage.key(i);
+            if(key.startsWith("wizarcon_copa_draft_v2:")||key.startsWith(PENDING_STATE_KEY+":"+editor.uid+":recovery:")) {
+                const raw=readRaw(key), record=readRecord(key);
+                records.push({raw,record,account:key.startsWith(PENDING_STATE_KEY+":"+editor.uid+":recovery:")});
+            }
+        }
+    }catch{}
+    return records;
+}
+function renderRecoveredDrafts() {
+    const panel=document.getElementById("recovered-session-drafts");
+    panel.replaceChildren();
+    for(const item of oldSessionDrafts()) {
+        const p=document.createElement("p");
+        p.textContent=item.account?"Borrador de esta cuenta conservado ante un conflicto entre pestañas.":"Borrador de una versión sin cuenta identificada; no se atribuye a esta cuenta.";
+        const button=document.createElement("button");button.type="button";button.textContent="Descargar borrador conservado";
+        button.onclick=()=>exportCopy(item.record?.state||{}, "pending",backupStatus,item.raw);
+        panel.append(p,button);
+    }
+    panel.hidden=!panel.children.length;
+}
 function isEditor(session = editor) {
     return Boolean(session && session === editor && session.isCurrent() && receivedCup);
 }
@@ -1340,6 +1388,7 @@ function renderAccess() {
     });
     exportBackup.disabled = !allowed;
     document.getElementById("legacy-backup").hidden = !allowed || !readState(PENDING_STATE_KEY);
+    renderRecoveredDrafts();
 }
 
 function renderCurrentState() {
@@ -1353,7 +1402,7 @@ function renderCurrentState() {
 }
 
 function setEditor(uid, isCurrent) {
-    editor = uid ? { uid, isCurrent, key: PENDING_STATE_KEY + ":" + uid } : null;
+    editor = uid ? { uid, isCurrent, key: PENDING_STATE_KEY + ":" + uid, expectedRaw:readRaw(PENDING_STATE_KEY+":"+uid) } : null;
     sending = null;
     draft = null;
     backupStatus.textContent = "";
@@ -1361,8 +1410,8 @@ function setEditor(uid, isCurrent) {
     puntosInputEl.value = "10";
     if (editor) {
         const saved = readRecord(editor.key);
-        if (knownState(saved?.state) && knownState(saved?.base)) {
-            draft = { base: normalizeState(saved.base), state: normalizeState(saved.state), blocked: Boolean(saved.blocked) };
+        if (knownState(saved?.state) && (knownState(saved?.base)||saved.base===null)) {
+            draft = { base: saved.base, state: normalizeState(saved.state), blocked: Boolean(saved.blocked)||!saved.rawBase };
         }
     }
     renderCurrentState();
@@ -1370,12 +1419,12 @@ function setEditor(uid, isCurrent) {
     void syncPendingLocalChanges();
 }
 
-function exportCopy(state, syncStatus, status) {
+function exportCopy(state, syncStatus, status, original = undefined) {
     if (!isEditor() || !state) return;
     try {
         const backup = {
             format: "wizarcon-copa-backup", version: 1, exportedAt: new Date().toISOString(),
-            syncStatus, state: normalizeState(state),
+            syncStatus, state: normalizeState(state), original,
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
@@ -1418,13 +1467,14 @@ document.getElementById("discard-draft").addEventListener("click", async () => {
 
 function clearDraft() {
     const saved = readRecord(editor.key);
-    if (saved && sameCup(saved.state, draft.state)) {
+    if (saved && readRaw(editor.key)===editor.expectedRaw && sameCup(saved.state, draft.state)) {
         try {
             localStorage.removeItem(editor.key);
         } catch {
             showStatus("No se pudo limpiar la copia local de pendientes.", "warning");
         }
     }
+    editor.expectedRaw=readRaw(editor.key);
     draft = null;
 }
 
@@ -1445,7 +1495,15 @@ function updateSyncStatus() {
 }
 
 function saveDraft() {
-    draft.unsaved = !storeRecord(editor.key, { base: draft.base, state: draft.state, blocked: draft.blocked });
+    if(readRaw(editor.key)!==editor.expectedRaw) {
+        draft.blocked=true;
+        // Otra pestaña de la misma cuenta escribió mientras editábamos.
+        // No reemplazarla: conservar la rama conflictiva para exportación.
+        editor.key=editor.key.split(":recovery:")[0]+":recovery:"+crypto.randomUUID();
+        editor.expectedRaw=null;
+    }
+    draft.unsaved = !storeRecord(editor.key, { base: draft.base, rawBase:true, state: draft.state, blocked: draft.blocked });
+    if(!draft.unsaved) editor.expectedRaw=readRaw(editor.key);
 }
 
 async function syncPendingLocalChanges() {
@@ -1457,14 +1515,25 @@ async function syncPendingLocalChanges() {
     try {
         // La copia confirmada y la de trabajo se mantienen separadas, incluso
         // cuando llegan varios puntos mientras hay una escritura en curso.
+        const target=desiredRemote(pending.base,pending.state);
+        const fresh=await getRemote(copaRef);
+        if(!isEditor(session)||!connected||sending!==pending)return false;
+        if(fresh.val()!==null&&!knownState(fresh.val())) throw Error("Copa inválida");
         const result = await runTransaction(copaRef, current => {
             if (!isEditor(session) || !sameCup(current, pending.base)) return;
-            return pending.state;
+            return target;
         }, { applyLocally: false });
         if (!isEditor(session)) return false;
-        published = normalizeState(result.snapshot.val());
+        const raw=result.snapshot.val();
+        if((raw===null&&publishedRaw!==null)||(!knownState(raw)&&raw!==null)) {
+            receivedCup=false;draft.blocked=true;saveDraft();renderCurrentState();
+            showStatus("No se confirmó una Copa válida. Se preservaron la copia y los pendientes.","error");
+            return false;
+        }
+        publishedRaw=raw;
+        published = normalizeState(raw);
         storeRecord(LAST_SYNCED_STATE_KEY, { state: published });
-        if (!result.committed && !sameCup(published, pending.state)) {
+        if (!result.committed && !sameCup(raw, target)) {
             draft.blocked = true;
             saveDraft();
             renderCurrentState();
@@ -1474,7 +1543,7 @@ async function syncPendingLocalChanges() {
         if (pending === draft) {
             clearDraft();
         } else {
-            draft.base = published;
+            draft.base = publishedRaw;
             saveDraft();
         }
         sending = null;
@@ -1498,8 +1567,9 @@ async function syncPendingLocalChanges() {
 
 async function guardarCambios() {
     if (!canEdit()) return false;
-    draft = { state: normalizeState(db), base: draft?.base ?? published, blocked: false };
+    draft = { state: normalizeState(db), base: draft ? draft.base : publishedRaw, blocked: false };
     saveDraft();
+    if(draft.blocked)renderCurrentState();
     updateSyncStatus();
     return syncPendingLocalChanges();
 }
@@ -1900,6 +1970,7 @@ async function connectCup() {
         ]);
         const { getDatabase, onValue, ref } = database;
         runTransaction = database.runTransaction;
+        getRemote=database.get;
         const app = initializeApp(firebaseConfig);
         const session = await initializeEditor(app);
         const cloud = getDatabase(app);
@@ -1913,8 +1984,15 @@ async function connectCup() {
 
         onValue(copaRef, (snapshot) => {
             clearTimeout(loadingTimer);
+            const raw=snapshot.val();
+            if((raw===null&&published!==null)||(!knownState(raw)&&raw!==null)) {
+                receivedCup=false;renderCurrentState();hideLoadingOverlay();
+                showStatus("No se confirmó una Copa válida. Se conserva la última copia.","error");
+                return;
+            }
             receivedCup = true;
-            published = normalizeState(snapshot.val());
+            publishedRaw=raw;
+            published = normalizeState(raw);
             // Una visita de lectura nunca inicializa ni reescribe la base.
             const saved = storeRecord(LAST_SYNCED_STATE_KEY, { state: published });
             if (!sending) renderCurrentState();
